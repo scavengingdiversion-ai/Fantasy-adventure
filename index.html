@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#17243a"><meta name="description" content="Fantasy Adventure - a pixel-art platform game">
+<title>Fantasy Adventure</title>
+</head>
+<body><div id="app"><canvas id="game" aria-label="Fantasy Adventure game"></canvas>
+<div id="hud"><div class="brand">✦ FANTASY ADVENTURE</div><div class="stats"><span>♥ <b id="health">3</b></span><span>◆ <b id="coins">0</b></span></div></div>
+<div id="overlay" class="overlay"><div class="panel"><div class="eyebrow">A PIXEL QUEST BEGINS</div><h1>FANTASY<br><em>ADVENTURE</em></h1><p>Explore the enchanted forest, collect coins and find the ancient portal.</p><button id="start">START ADVENTURE</button><small>Move with ◀ ▶ · Jump with ▲</small></div></div>
+<div id="win" class="overlay hidden"><div class="panel"><div class="eyebrow">QUEST COMPLETE</div><h1>YOU DID IT!</h1><p>You found the forest portal.</p><button id="again">PLAY AGAIN</button></div></div>
+<div id="controls"><div class="move"><button data-key="left">◀</button><button data-key="right">▶</button></div><button class="jump" data-key="jump">▲</button></div>
+</div><script type="module" src="/src/game.js"></script></body></html>
