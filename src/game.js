@@ -2,7 +2,7 @@ import './style.css';
 const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d');
 const healthEl=document.querySelector('#health'),coinsEl=document.querySelector('#coins');
 const overlay=document.querySelector('#overlay'),win=document.querySelector('#win');
-let W=960,H=540,scale=1,running=false,coins=0,health=3,camera=0,frame=0;
+let W=960,H=540,viewScale=1,dpr=1,running=false,coins=0,health=3,camera=0,frame=0;
 const keys={left:false,right:false,jump:false};
 let jumpWasDown=false;
 const world={width:2600,ground:455};
@@ -15,7 +15,7 @@ const coinSpots=[ [245,330],[430,265],[720,330],[900,265],[1160,330],[1370,265],
 const pickups=coinSpots.map(([x,y])=>({x,y,taken:false}));
 const slimes=[{x:350,y:427,w:28,h:24,vx:1.1,min:325,max:490,alive:true},{x:1150,y:427,w:28,h:24,vx:1.3,min:1050,max:1410,alive:true},{x:1710,y:427,w:28,h:24,vx:1.5,min:1530,max:1880,alive:true}];
 const portal={x:2470,y:375,w:42,h:80};
-function resize(){const dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.width=W+'px';canvas.style.height=H+'px';scale=dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+function resize(){dpr=Math.min(devicePixelRatio||1,2);const viewportW=innerWidth,viewportH=innerHeight;viewScale=Math.min(viewportW/960,viewportH/540);W=viewportW/viewScale;H=viewportH/viewScale;canvas.width=Math.round(viewportW*dpr);canvas.height=Math.round(viewportH*dpr);canvas.style.width=viewportW+'px';canvas.style.height=viewportH+'px';ctx.setTransform(dpr*viewScale,0,0,dpr*viewScale,0,0);}
 addEventListener('resize',resize);resize();
 function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x-camera),Math.round(y),w,h)}
 function drawTree(x,y){rect(x+13,y,18,90,'#68452f');rect(x,y-20,45,50,'#28634b');rect(x+8,y-42,30,38,'#347b55');rect(x+5,y-10,8,8,'#78a85d')}
@@ -50,7 +50,7 @@ function update(){if(!running)return;frame++;player.vx=(keys.right?4.4:0)-(keys.
  camera=Math.max(0,Math.min(world.width-W,player.x-W*.36));
 }
 function hurt(){health--;healthEl.textContent=health;player.invuln=75;player.vy=-6;if(health<=0){running=false;overlay.classList.remove('hidden');overlay.querySelector('h1').innerHTML='TRY<br><em>AGAIN</em>';overlay.querySelector('p').textContent='The forest is dangerous. Your coins: '+coins;document.querySelector('#start').textContent='RESTART QUEST';}}
-function loop(){update();draw();requestAnimationFrame(loop)}loop();
+let lastTime=0,accumulator=0;function loop(time=0){const elapsed=Math.min(50,time-lastTime||1000/60);lastTime=time;accumulator+=elapsed;while(accumulator>=1000/60){update();accumulator-=1000/60}draw();requestAnimationFrame(loop)}loop();
 document.querySelector('#start').addEventListener('click',()=>{reset();overlay.classList.add('hidden');win.classList.add('hidden');running=true});
 document.querySelector('#again').addEventListener('click',()=>{reset();win.classList.add('hidden');running=true});
 document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;const on=e=>{e.preventDefault();keys[k]=true;if(b.setPointerCapture&&e.pointerId!==undefined){try{b.setPointerCapture(e.pointerId)}catch(_){}}};const off=e=>{if(e)e.preventDefault();keys[k]=false};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('lostpointercapture',off)});
