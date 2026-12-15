@@ -23,7 +23,8 @@ const portal={x:2470,y:375,w:42,h:80};
 function resize(){dpr=Math.min(devicePixelRatio||1,2);const viewportW=innerWidth,viewportH=innerHeight;viewScale=Math.min(viewportW/960,viewportH/540);W=viewportW/viewScale;H=viewportH/viewScale;canvas.width=Math.round(viewportW*dpr);canvas.height=Math.round(viewportH*dpr);canvas.style.width=viewportW+'px';canvas.style.height=viewportH+'px';ctx.setTransform(dpr*viewScale,0,0,dpr*viewScale,0,0);}
 addEventListener('resize',resize);resize();
 function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x-camera),Math.round(y),w,h)}
-function bgRect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x-camera*.32),Math.round(y),w,h)}\nfunction drawTree(x,y,variant=0){const trunk=variant%2?'#68452f':'#725036';bgRect(x+13,y,18,90,trunk);bgRect(x,y-20,45,50,variant%2?'#28634b':'#2c694f');bgRect(x+8,y-42,30,38,'#347b55');bgRect(x+5,y-10,8,8,'#78a85d')}
+function bgRect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x-camera*.32),Math.round(y),w,h)}
+function drawTree(x,y,variant=0){const trunk=variant%2?'#68452f':'#725036';bgRect(x+13,y,18,90,trunk);bgRect(x,y-20,45,50,variant%2?'#28634b':'#2c694f');bgRect(x+8,y-42,30,38,'#347b55');bgRect(x+5,y-10,8,8,'#78a85d')}
 function drawHero(){const x=player.x,y=player.y; if(player.invuln>0&&frame%8<4)return;
  // tiny pixel adventurer
  rect(x+7,y,15,8,'#e9b77b');rect(x+4,y+6,20,13,'#bd4f42');rect(x+3,y+5,22,5,'#513b62');rect(x+6,y+17,17,11,'#42628b');rect(x+5,y+27,8,11,'#e5c18a');rect(x+18,y+27,8,11,'#e5c18a');rect(x+11,y+8,3,3,'#17243a');rect(x+20,y+8,3,3,'#17243a');rect(x+1,y+34,11,4,'#543b34');rect(x+18,y+34,11,4,'#543b34');}
