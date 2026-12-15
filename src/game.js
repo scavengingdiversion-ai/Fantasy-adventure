@@ -3,6 +3,13 @@ import { Capacitor } from '@capacitor/core';
 import { ScreenOrientation } from '@capacitor/screen-orientation';
 if(Capacitor.isNativePlatform()) ScreenOrientation.lock({orientation:'landscape'}).catch(()=>{});
 const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d');
+const characterSprites={
+ idle:new Image(),walk:new Image(),jump:new Image()
+};
+characterSprites.idle.src=new URL('./assets/Idle-sprites.png',import.meta.url).href;
+characterSprites.walk.src=new URL('./assets/walk-sprites.png',import.meta.url).href;
+characterSprites.jump.src=new URL('./assets/jump-sprites.png',import.meta.url).href;
+ctx.imageSmoothingEnabled=false;
 const healthEl=document.querySelector('#health'),coinsEl=document.querySelector('#coins');
 const overlay=document.querySelector('#overlay'),win=document.querySelector('#win');
 let W=960,H=540,viewScale=1,dpr=1,running=false,coins=0,health=3,camera=0,frame=0;
@@ -25,9 +32,28 @@ addEventListener('resize',resize);resize();
 function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x-camera),Math.round(y),w,h)}
 function bgRect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x-camera*.32),Math.round(y),w,h)}
 function drawTree(x,y,variant=0){const trunk=variant%2?'#68452f':'#725036';bgRect(x+13,y,18,90,trunk);bgRect(x,y-20,45,50,variant%2?'#28634b':'#2c694f');bgRect(x+8,y-42,30,38,'#347b55');bgRect(x+5,y-10,8,8,'#78a85d')}
-function drawHero(){const x=player.x,y=player.y; if(player.invuln>0&&frame%8<4)return;
- // tiny pixel adventurer
- rect(x+7,y,15,8,'#e9b77b');rect(x+4,y+6,20,13,'#bd4f42');rect(x+3,y+5,22,5,'#513b62');rect(x+6,y+17,17,11,'#42628b');rect(x+5,y+27,8,11,'#e5c18a');rect(x+18,y+27,8,11,'#e5c18a');rect(x+11,y+8,3,3,'#17243a');rect(x+20,y+8,3,3,'#17243a');rect(x+1,y+34,11,4,'#543b34');rect(x+18,y+34,11,4,'#543b34');}
+function drawHero(){
+ const x=player.x,y=player.y;
+ if(player.invuln>0&&frame%8<4)return;
+ const airborne=!player.onGround;
+ const moving=Math.abs(player.vx)>.1;
+ const type=airborne?'jump':moving?'walk':'idle';
+ const image=characterSprites[type];
+ if(!image.complete||!image.naturalWidth)return;
+ const frameWidth=56,frameHeight=80;
+ const frameCount=type==='walk'?5:type==='jump'?8:1;
+ const spriteFrame=type==='idle'?0:Math.floor(frame/(type==='walk'?7:5))%frameCount;
+ const sx=spriteFrame*frameWidth;
+ ctx.save();
+ if(player.vx<-.1){
+  ctx.translate(Math.round(x-camera)+player.w,Math.round(y)-1);
+  ctx.scale(-1,1);
+  ctx.drawImage(image,sx,0,frameWidth,frameHeight,0,0,player.w,player.h+2);
+ }else{
+  ctx.drawImage(image,sx,0,frameWidth,frameHeight,Math.round(x-camera),Math.round(y)-1,player.w,player.h+2);
+ }
+ ctx.restore();
+}
 function draw(){ctx.clearRect(0,0,W,H);const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#75b6c4');sky.addColorStop(1,'#d4d69b');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
  // distant hills and stars/sun
  ctx.fillStyle='#80a982';ctx.beginPath();ctx.moveTo(0,350);for(let x=0;x<=W+80;x+=80)ctx.lineTo(x,300+Math.sin((x+camera*.15)/90)*34);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
