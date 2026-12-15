@@ -4,7 +4,7 @@ const healthEl=document.querySelector('#health'),coinsEl=document.querySelector(
 const overlay=document.querySelector('#overlay'),win=document.querySelector('#win');
 let W=960,H=540,viewScale=1,dpr=1,running=false,coins=0,health=3,camera=0,frame=0;
 const keys={left:false,right:false,jump:false};
-const pointerDirections=new Map(),keyDirections=new Map();
+const pointerDirections=new Map(),pointerJumps=new Set(),keyDirections=new Map();
 function horizontalInput(){const p=[...pointerDirections.values()];if(p.length)return p[p.length-1];const k=[...keyDirections.values()];return k.length?k[k.length-1]:0}
 let jumpWasDown=false;
 const world={width:2600,ground:455};
@@ -55,10 +55,10 @@ function hurt(){health--;healthEl.textContent=health;player.invuln=75;player.vy=
 let lastTime=0,accumulator=0;function loop(time=0){const elapsed=Math.min(50,time-lastTime||1000/60);lastTime=time;accumulator+=elapsed;while(accumulator>=1000/60){update();accumulator-=1000/60}draw();requestAnimationFrame(loop)}loop();
 document.querySelector('#start').addEventListener('click',()=>{reset();overlay.classList.add('hidden');win.classList.add('hidden');running=true});
 document.querySelector('#again').addEventListener('click',()=>{reset();win.classList.add('hidden');running=true});
-document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key,dir=k==='left'?-1:k==='right'?1:0;const clear=e=>{if(e)e.preventDefault();if(e&&e.pointerId!==undefined)pointerDirections.delete(e.pointerId)};b.addEventListener('pointerdown',e=>{e.preventDefault();if(dir)pointerDirections.set(e.pointerId,dir);else keys[k]=true});b.addEventListener('pointerenter',e=>{if(dir&&e.buttons!==0)pointerDirections.set(e.pointerId,dir)});b.addEventListener('pointerleave',e=>{if(dir)clear(e)});b.addEventListener('contextmenu',e=>e.preventDefault())});
-document.addEventListener('pointerup',e=>{pointerDirections.delete(e.pointerId)});
-document.addEventListener('pointercancel',e=>{pointerDirections.delete(e.pointerId)});
-function clearInputs(){pointerDirections.clear();keyDirections.clear();keys.jump=false}
+document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key,dir=k==='left'?-1:k==='right'?1:0;const clear=e=>{if(e)e.preventDefault();if(e&&e.pointerId!==undefined)pointerDirections.delete(e.pointerId)};b.addEventListener('pointerdown',e=>{e.preventDefault();if(dir)pointerDirections.set(e.pointerId,dir);else{pointerJumps.add(e.pointerId);keys.jump=true}});b.addEventListener('pointerenter',e=>{if(dir&&e.buttons!==0)pointerDirections.set(e.pointerId,dir)});b.addEventListener('pointerleave',e=>{if(dir)clear(e);else{pointerJumps.delete(e.pointerId);keys.jump=pointerJumps.size>0}});b.addEventListener('contextmenu',e=>e.preventDefault())});
+document.addEventListener('pointerup',e=>{pointerDirections.delete(e.pointerId);pointerJumps.delete(e.pointerId);keys.jump=pointerJumps.size>0});
+document.addEventListener('pointercancel',e=>{pointerDirections.delete(e.pointerId);pointerJumps.delete(e.pointerId);keys.jump=pointerJumps.size>0});
+function clearInputs(){pointerDirections.clear();pointerJumps.clear();keyDirections.clear();keys.jump=false}
 addEventListener('blur',clearInputs);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInputs()});
 addEventListener('keydown',e=>{if(['ArrowLeft','a','ArrowRight','d',' ','ArrowUp','w'].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft'||e.key==='a'){keyDirections.delete(e.key);keyDirections.set(e.key,-1)}if(e.key==='ArrowRight'||e.key==='d'){keyDirections.delete(e.key);keyDirections.set(e.key,1)}if(e.key===' '||e.key==='ArrowUp'||e.key==='w')keys.jump=true});
