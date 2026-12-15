@@ -9,6 +9,34 @@ const characterSprites={
 characterSprites.idle.src=new URL('./assets/Idle-sprites.png',import.meta.url).href;
 characterSprites.walk.src=new URL('./assets/walk-sprites.png',import.meta.url).href;
 characterSprites.jump.src=new URL('./assets/jump-sprites.png',import.meta.url).href;
+const spriteFrames={idle:[],walk:[],jump:[]};
+function prepareSprite(type){
+ const image=characterSprites[type];if(!image.naturalWidth)return;
+ const c=document.createElement('canvas');c.width=image.naturalWidth;c.height=image.naturalHeight;
+ const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(image,0,0);
+ const data=g.getImageData(0,0,c.width,c.height).data;
+ const bg=[data[0],data[1],data[2]],runs=[];let first=-1,last=-1,minY=c.height,maxY=-1;
+ for(let x=0;x<c.width;x++){
+  let top=c.height,bottom=-1,count=0;
+  for(let y=0;y<c.height;y++){
+   const i=(y*c.width+x)*4,dr=data[i]-bg[0],dg=data[i+1]-bg[1],db=data[i+2]-bg[2];
+   if(Math.sqrt(dr*dr+dg*dg+db*db)>42&&data[i+3]>20){top=Math.min(top,y);bottom=Math.max(bottom,y);count++;}
+  }
+  if(count>1){if(first<0)first=x;last=x;minY=Math.min(minY,top);maxY=Math.max(maxY,bottom);}
+  else if(first>=0&&x-last>3){if(last-first>8&&maxY-minY>35)runs.push({x:first,y:minY,w:last-first+1,h:maxY-minY+1});first=-1;last=-1;minY=c.height;maxY=-1;}
+ }
+ if(first>=0&&last-first>8&&maxY-minY>35)runs.push({x:first,y:minY,w:last-first+1,h:maxY-minY+1});
+ const count=type==='idle'?4:type==='walk'?5:8;
+ const chosen=runs.filter(r=>r.w<115&&r.h>38).sort((a,b)=>a.x-b.x).slice(-count);
+ spriteFrames[type]=chosen.map(r=>{
+  const out=document.createElement('canvas');out.width=r.w;out.height=r.h;
+  const og=out.getContext('2d');og.drawImage(image,r.x,r.y,r.w,r.h,0,0,r.w,r.h);
+  const pixels=og.getImageData(0,0,r.w,r.h),p=pixels.data;
+  for(let i=0;i<p.length;i+=4){const dr=p[i]-bg[0],dg=p[i+1]-bg[1],db=p[i+2]-bg[2];if(Math.sqrt(dr*dr+dg*dg+db*db)<42)p[i+3]=0;}
+  og.putImageData(pixels,0,0);return out;
+ });
+}
+Object.keys(characterSprites).forEach(type=>{characterSprites[type].addEventListener('load',()=>prepareSprite(type));});
 ctx.imageSmoothingEnabled=false;
 const healthEl=document.querySelector('#health'),coinsEl=document.querySelector('#coins');
 const overlay=document.querySelector('#overlay'),win=document.querySelector('#win');
@@ -18,7 +46,7 @@ const pointerDirections=new Map(),pointerJumps=new Set(),keyDirections=new Map()
 function horizontalInput(){if(pointerDirections.size){const p=[...pointerDirections.values()];return p[p.length-1]}const k=[...keyDirections.values()];return k.length?k[k.length-1]:0}
 let jumpWasDown=false;
 const world={width:2600,ground:455};
-const player={x:360,y:300,w:28,h:38,vx:0,vy:0,onGround:false,invuln:0,jumpsLeft:2};
+const player={x:360,y:300,w:32,h:44,vx:0,vy:0,onGround:false,invuln:0,jumpsLeft:2};
 const platforms=[
 {x:0,y:455,w:520,h:90},{x:570,y:455,w:390,h:90},{x:1010,y:455,w:440,h:90},{x:1510,y:455,w:390,h:90},{x:1970,y:455,w:630,h:90},
 {x:210,y:365,w:110,h:18},{x:390,y:300,w:100,h:18},{x:680,y:365,w:120,h:18},{x:850,y:300,w:110,h:18},{x:1110,y:365,w:130,h:18},{x:1320,y:300,w:110,h:18},{x:1600,y:365,w:120,h:18},{x:1790,y:300,w:110,h:18},{x:2070,y:365,w:120,h:18},{x:2260,y:300,w:130,h:18}
@@ -33,25 +61,16 @@ function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x-camera),Math.
 function bgRect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x-camera*.32),Math.round(y),w,h)}
 function drawTree(x,y,variant=0){const trunk=variant%2?'#68452f':'#725036';bgRect(x+13,y,18,90,trunk);bgRect(x,y-20,45,50,variant%2?'#28634b':'#2c694f');bgRect(x+8,y-42,30,38,'#347b55');bgRect(x+5,y-10,8,8,'#78a85d')}
 function drawHero(){
- const x=player.x,y=player.y;
  if(player.invuln>0&&frame%8<4)return;
- const airborne=!player.onGround;
- const moving=Math.abs(player.vx)>.1;
- const type=airborne?'jump':moving?'walk':'idle';
- const image=characterSprites[type];
- if(!image.complete||!image.naturalWidth)return;
- const frameWidth=56,frameHeight=80;
- const frameCount=type==='walk'?5:type==='jump'?8:1;
- const spriteFrame=type==='idle'?0:Math.floor(frame/(type==='walk'?7:5))%frameCount;
- const sx=spriteFrame*frameWidth;
+ const airborne=!player.onGround,moving=Math.abs(player.vx)>.1;
+ const type=airborne?'jump':moving?'walk':'idle',frames=spriteFrames[type];
+ if(!frames.length)return;
+ const index=type==='idle'?0:Math.floor(frame/(type==='walk'?7:5))%frames.length;
+ const sprite=frames[index],height=62,width=height*(sprite.width/sprite.height);
+ const x=player.x-camera+(player.w-width)/2,y=player.y+player.h-height+2;
  ctx.save();
- if(player.vx<-.1){
-  ctx.translate(Math.round(x-camera)+player.w,Math.round(y)-1);
-  ctx.scale(-1,1);
-  ctx.drawImage(image,sx,0,frameWidth,frameHeight,0,0,player.w,player.h+2);
- }else{
-  ctx.drawImage(image,sx,0,frameWidth,frameHeight,Math.round(x-camera),Math.round(y)-1,player.w,player.h+2);
- }
+ if(player.vx<-.1){ctx.translate(Math.round(x)+width,Math.round(y));ctx.scale(-1,1);ctx.drawImage(sprite,0,0,width,height);}
+ else ctx.drawImage(sprite,Math.round(x),Math.round(y),width,height);
  ctx.restore();
 }
 function draw(){ctx.clearRect(0,0,W,H);const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#75b6c4');sky.addColorStop(1,'#d4d69b');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
