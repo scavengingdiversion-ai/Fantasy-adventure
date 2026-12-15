@@ -4,8 +4,9 @@ const healthEl=document.querySelector('#health'),coinsEl=document.querySelector(
 const overlay=document.querySelector('#overlay'),win=document.querySelector('#win');
 let W=960,H=540,scale=1,running=false,coins=0,health=3,camera=0,frame=0;
 const keys={left:false,right:false,jump:false};
+let jumpWasDown=false;
 const world={width:2600,ground:455};
-const player={x:70,y:300,w:28,h:38,vx:0,vy:0,onGround:false,invuln:0};
+const player={x:70,y:300,w:28,h:38,vx:0,vy:0,onGround:false,invuln:0,jumpsLeft:2};
 const platforms=[
 {x:0,y:455,w:520,h:90},{x:570,y:455,w:390,h:90},{x:1010,y:455,w:440,h:90},{x:1510,y:455,w:390,h:90},{x:1970,y:455,w:630,h:90},
 {x:210,y:365,w:110,h:18},{x:390,y:300,w:100,h:18},{x:680,y:365,w:120,h:18},{x:850,y:300,w:110,h:18},{x:1110,y:365,w:130,h:18},{x:1320,y:300,w:110,h:18},{x:1600,y:365,w:120,h:18},{x:1790,y:300,w:110,h:18},{x:2070,y:365,w:120,h:18},{x:2260,y:300,w:130,h:18}
@@ -39,9 +40,9 @@ function draw(){ctx.clearRect(0,0,W,H);const sky=ctx.createLinearGradient(0,0,0,
  ctx.fillStyle='#203b3540';ctx.fillRect(0,H-5,W,5);
 }
 function collide(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
-function reset(){player.x=70;player.y=300;player.vx=0;player.vy=0;player.invuln=0;camera=0;coins=0;health=3;pickups.forEach(c=>c.taken=false);slimes.forEach((s,i)=>{s.alive=true;s.x=[350,1150,1710][i]});healthEl.textContent=health;coinsEl.textContent=coins}
-function update(){if(!running)return;frame++;player.vx=(keys.right?3.1:0)-(keys.left?3.1:0);player.x=Math.max(0,Math.min(world.width-player.w,player.x+player.vx));if(keys.jump&&player.onGround){player.vy=-10.8;player.onGround=false}player.vy=Math.min(12,player.vy+.48);let oldY=player.y;player.y+=player.vy;player.onGround=false;
- platforms.forEach(p=>{if(player.x+player.w>p.x&&player.x<p.x+p.w&&oldY+player.h<=p.y&&player.y+player.h>=p.y&&player.vy>=0){player.y=p.y-player.h;player.vy=0;player.onGround=true}});
+function reset(){player.x=70;player.y=300;player.vx=0;player.vy=0;player.invuln=0;player.jumpsLeft=2;jumpWasDown=false;camera=0;coins=0;health=3;pickups.forEach(c=>c.taken=false);slimes.forEach((s,i)=>{s.alive=true;s.x=[350,1150,1710][i]});healthEl.textContent=health;coinsEl.textContent=coins}
+function update(){if(!running)return;frame++;player.vx=(keys.right?3.1:0)-(keys.left?3.1:0);player.x=Math.max(0,Math.min(world.width-player.w,player.x+player.vx));if(keys.jump&&!jumpWasDown&&player.jumpsLeft>0){player.vy=player.jumpsLeft===2?-10.8:-9.2;player.onGround=false;player.jumpsLeft--}jumpWasDown=keys.jump;player.vy=Math.min(12,player.vy+.48);let oldY=player.y;player.y+=player.vy;player.onGround=false;
+ platforms.forEach(p=>{if(player.x+player.w>p.x&&player.x<p.x+p.w&&oldY+player.h<=p.y&&player.y+player.h>=p.y&&player.vy>=0){player.y=p.y-player.h;player.vy=0;player.onGround=true;player.jumpsLeft=2}});
  if(player.y>H+80){hurt();player.y=300;player.x=Math.max(20,player.x-120)}
  pickups.forEach(c=>{if(!c.taken&&Math.abs((player.x+14)-c.x)<20&&Math.abs((player.y+18)-c.y)<24){c.taken=true;coins++;coinsEl.textContent=coins}});
  slimes.forEach(s=>{if(!s.alive)return;s.x+=s.vx;if(s.x<s.min||s.x>s.max)s.vx*=-1;if(collide(player,s)){if(player.vy>1&&player.y+player.h-s.y<18){s.alive=false;player.vy=-7}else if(player.invuln<=0)hurt()}});
