@@ -3,6 +3,20 @@ import { Capacitor } from '@capacitor/core';
 import { ScreenOrientation } from '@capacitor/screen-orientation';
 if(Capacitor.isNativePlatform()) ScreenOrientation.lock({orientation:'landscape'}).catch(()=>{});
 const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d');
+let audioContext=null;
+function unlockAudio(){
+ try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;if(!audioContext)audioContext=new AC();if(audioContext.state==='suspended')audioContext.resume();return audioContext}catch(_){return null}
+}
+function playCoinSound(){
+ const ac=unlockAudio();if(!ac)return;const now=ac.currentTime;
+ [880,1175,1568].forEach((hz,i)=>{const osc=ac.createOscillator(),gain=ac.createGain();osc.type='sine';osc.frequency.setValueAtTime(hz,now+i*.065);gain.gain.setValueAtTime(.0001,now+i*.065);gain.gain.exponentialRampToValueAtTime(.13,now+i*.065+.012);gain.gain.exponentialRampToValueAtTime(.0001,now+i*.065+.16);osc.connect(gain);gain.connect(ac.destination);osc.start(now+i*.065);osc.stop(now+i*.065+.17)});
+}
+function playSlimeSound(){
+ const ac=unlockAudio();if(!ac)return;const now=ac.currentTime;
+ const osc=ac.createOscillator(),gain=ac.createGain();osc.type='triangle';osc.frequency.setValueAtTime(190,now);osc.frequency.exponentialRampToValueAtTime(62,now+.19);gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.22,now+.018);gain.gain.exponentialRampToValueAtTime(.0001,now+.22);osc.connect(gain);gain.connect(ac.destination);osc.start(now);osc.stop(now+.23);
+ const length=Math.floor(ac.sampleRate*.11),buffer=ac.createBuffer(1,length,ac.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<length;i++)data[i]=(Math.random()*2-1)*(1-i/length);
+ const noise=ac.createBufferSource(),filter=ac.createBiquadFilter(),ng=ac.createGain();noise.buffer=buffer;filter.type='lowpass';filter.frequency.value=420;ng.gain.setValueAtTime(.0001,now);ng.gain.exponentialRampToValueAtTime(.12,now+.012);ng.gain.exponentialRampToValueAtTime(.0001,now+.12);noise.connect(filter);filter.connect(ng);ng.connect(ac.destination);noise.start(now);noise.stop(now+.13);
+}
 const characterSprites={
  idle:new Image(),walk:new Image(),jump:new Image()
 };
@@ -95,15 +109,15 @@ function reset(){player.x=360;player.y=300;player.vx=0;player.vy=0;player.invuln
 function update(){if(!running)return;frame++;player.vx=horizontalInput()*4.4;if(player.vx<-.1)facing=-1;else if(player.vx>.1)facing=1;player.x=Math.max(0,Math.min(world.width-player.w,player.x+player.vx));if(keys.jump&&!jumpWasDown&&player.jumpsLeft>0){player.vy=player.jumpsLeft===2?-10.8:-9.2;player.onGround=false;player.jumpsLeft--}jumpWasDown=keys.jump;player.vy=Math.min(12,player.vy+.48);let oldY=player.y;player.y+=player.vy;player.onGround=false;
  platforms.forEach(p=>{if(player.x+player.w>p.x&&player.x<p.x+p.w&&oldY+player.h<=p.y&&player.y+player.h>=p.y&&player.vy>=0){player.y=p.y-player.h;player.vy=0;player.onGround=true;player.jumpsLeft=2}});
  if(player.y>H+80){hurt();player.y=300;player.x=Math.max(20,player.x-120)}
- pickups.forEach(c=>{if(!c.taken&&Math.abs((player.x+14)-c.x)<20&&Math.abs((player.y+18)-c.y)<24){c.taken=true;coins++;coinsEl.textContent=coins}});
- slimes.forEach(s=>{if(!s.alive)return;s.x+=s.vx;if(s.x<s.min||s.x>s.max)s.vx*=-1;if(collide(player,s)){if(player.vy>1&&player.y+player.h-s.y<18){s.alive=false;player.vy=-7}else if(player.invuln<=0)hurt()}});
+ pickups.forEach(c=>{if(!c.taken&&Math.abs((player.x+14)-c.x)<20&&Math.abs((player.y+18)-c.y)<24){c.taken=true;coins++;coinsEl.textContent=coins;playCoinSound()}});
+ slimes.forEach(s=>{if(!s.alive)return;s.x+=s.vx;if(s.x<s.min||s.x>s.max)s.vx*=-1;if(collide(player,s)){if(player.vy>1&&player.y+player.h-s.y<18){s.alive=false;playSlimeSound();player.vy=-7}else if(player.invuln<=0)hurt()}});
  if(player.invuln>0)player.invuln--;if(collide(player,portal)){running=false;win.classList.remove('hidden')}
  camera=Math.max(0,Math.min(world.width-W,player.x-W*.36));
 }
 function hurt(){health--;healthEl.textContent=health;player.invuln=75;player.vy=-6;if(health<=0){running=false;overlay.classList.remove('hidden');overlay.querySelector('h1').innerHTML='TRY<br><em>AGAIN</em>';overlay.querySelector('p').textContent='The forest is dangerous. Your coins: '+coins;document.querySelector('#start').textContent='RESTART QUEST';}}
 let lastTime=0,accumulator=0;function loop(time=0){const elapsed=Math.min(50,time-lastTime||1000/60);lastTime=time;accumulator+=elapsed;while(accumulator>=1000/60){update();accumulator-=1000/60}draw();requestAnimationFrame(loop)}loop();
-document.querySelector('#start').addEventListener('click',()=>{reset();overlay.classList.add('hidden');win.classList.add('hidden');running=true});
-document.querySelector('#again').addEventListener('click',()=>{reset();win.classList.add('hidden');running=true});
+document.querySelector('#start').addEventListener('click',()=>{unlockAudio();reset();overlay.classList.add('hidden');win.classList.add('hidden');running=true});
+document.querySelector('#again').addEventListener('click',()=>{unlockAudio();reset();win.classList.add('hidden');running=true});
 const controls=document.querySelector('#controls');
 const pointerModes=new Map();
 function applyPointer(e){
