@@ -5,7 +5,7 @@ const overlay=document.querySelector('#overlay'),win=document.querySelector('#wi
 let W=960,H=540,viewScale=1,dpr=1,running=false,coins=0,health=3,camera=0,frame=0;
 const keys={left:false,right:false,jump:false};
 const pointerDirections=new Map(),pointerJumps=new Set(),keyDirections=new Map();
-function horizontalInput(){const p=[...pointerDirections.values()];if(p.length)return p[p.length-1];const k=[...keyDirections.values()];return k.length?k[k.length-1]:0}
+function horizontalInput(){if(pointerDirections.size){const p=[...pointerDirections.values()];return p[p.length-1]}const k=[...keyDirections.values()];return k.length?k[k.length-1]:0}
 let jumpWasDown=false;
 const world={width:2600,ground:455};
 const player={x:70,y:300,w:28,h:38,vx:0,vy:0,onGround:false,invuln:0,jumpsLeft:2};
@@ -55,10 +55,25 @@ function hurt(){health--;healthEl.textContent=health;player.invuln=75;player.vy=
 let lastTime=0,accumulator=0;function loop(time=0){const elapsed=Math.min(50,time-lastTime||1000/60);lastTime=time;accumulator+=elapsed;while(accumulator>=1000/60){update();accumulator-=1000/60}draw();requestAnimationFrame(loop)}loop();
 document.querySelector('#start').addEventListener('click',()=>{reset();overlay.classList.add('hidden');win.classList.add('hidden');running=true});
 document.querySelector('#again').addEventListener('click',()=>{reset();win.classList.add('hidden');running=true});
-document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key,dir=k==='left'?-1:k==='right'?1:0;const clear=e=>{if(e)e.preventDefault();if(e&&e.pointerId!==undefined)pointerDirections.delete(e.pointerId)};b.addEventListener('pointerdown',e=>{e.preventDefault();if(dir)pointerDirections.set(e.pointerId,dir);else{pointerJumps.add(e.pointerId);keys.jump=true}});b.addEventListener('pointerenter',e=>{if(dir&&e.buttons!==0)pointerDirections.set(e.pointerId,dir)});b.addEventListener('pointerleave',e=>{if(dir)clear(e);else{pointerJumps.delete(e.pointerId);keys.jump=pointerJumps.size>0}});b.addEventListener('contextmenu',e=>e.preventDefault())});
-document.addEventListener('pointerup',e=>{pointerDirections.delete(e.pointerId);pointerJumps.delete(e.pointerId);keys.jump=pointerJumps.size>0});
-document.addEventListener('pointercancel',e=>{pointerDirections.delete(e.pointerId);pointerJumps.delete(e.pointerId);keys.jump=pointerJumps.size>0});
-function clearInputs(){pointerDirections.clear();pointerJumps.clear();keyDirections.clear();keys.jump=false}
+const controls=document.querySelector('#controls');
+const pointerModes=new Map();
+function applyPointer(e){
+ const el=document.elementFromPoint(e.clientX,e.clientY);
+ const pad=el&&el.closest('[data-pad]');
+ const jump=el&&el.closest('[data-key="jump"]');
+ pointerDirections.delete(e.pointerId);pointerJumps.delete(e.pointerId);
+ if(pad){const mode=pad.dataset.pad;pointerDirections.set(e.pointerId,mode==='left'?-1:mode==='right'?1:0)}
+ else if(jump){pointerJumps.add(e.pointerId)}
+ keys.jump=pointerJumps.size>0;
+}
+controls.addEventListener('pointerdown',e=>{const el=e.target.closest('[data-pad],[data-key="jump"]');if(!el)return;e.preventDefault();try{controls.setPointerCapture(e.pointerId)}catch(_){}applyPointer(e)});
+controls.addEventListener('pointermove',e=>{if(!controls.hasPointerCapture(e.pointerId))return;e.preventDefault();applyPointer(e)});
+function releasePointer(e){pointerDirections.delete(e.pointerId);pointerJumps.delete(e.pointerId);pointerModes.delete(e.pointerId);keys.jump=pointerJumps.size>0}
+controls.addEventListener('pointerup',releasePointer);
+controls.addEventListener('pointercancel',releasePointer);
+controls.addEventListener('lostpointercapture',releasePointer);
+controls.addEventListener('contextmenu',e=>e.preventDefault());
+function clearInputs(){pointerDirections.clear();pointerJumps.clear();pointerModes.clear();keyDirections.clear();keys.jump=false}
 addEventListener('blur',clearInputs);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInputs()});
 addEventListener('keydown',e=>{if(['ArrowLeft','a','ArrowRight','d',' ','ArrowUp','w'].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft'||e.key==='a'){keyDirections.delete(e.key);keyDirections.set(e.key,-1)}if(e.key==='ArrowRight'||e.key==='d'){keyDirections.delete(e.key);keyDirections.set(e.key,1)}if(e.key===' '||e.key==='ArrowUp'||e.key==='w')keys.jump=true});
