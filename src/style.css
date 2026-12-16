@@ -27,3 +27,65 @@
 #rebirth{margin-top:8px;padding:9px 20px;border:2px solid #b9c8d8;background:#263b52;color:#f5cf78;font-size:12px;font-weight:1000;letter-spacing:1.5px;box-shadow:3px 3px #17243a}#rebirth:active{transform:translate(2px,2px)}.soul-record{border-color:#9b82c8}.stats span:nth-child(3){color:#c9a7ff}.stats span:nth-child(4){color:#ffe7a0}
 
 .shop-open,.shop-buy,.shop-close{margin:6px 0;padding:10px 20px;border:2px solid #f5cf78;background:#263b52;color:#f5cf78;font-weight:1000;letter-spacing:1px;box-shadow:3px 3px #17243a}.shop-buy{width:min(100%,390px);padding:13px 16px;background:#304e68;color:#fff}.shop-buy:disabled{opacity:.42}.shop-close{background:#9b563f;color:#fff}.shop-balances{padding:10px 14px;background:#172b43;border:1px solid #9b82c8;color:#e3d6ff;font-size:13px}.shop-panel h1{font-size:clamp(44px,8vw,76px);margin:8px 0}.shop-panel p{margin:8px 0}.shop-panel{gap:4px}
+
+
+/* Wide Android landscape menu: tuned for 20:9 panels (1080x2400 devices rotated). */
+@media (orientation:landscape) and (min-aspect-ratio:4/3) and (min-height:420px){
+  #overlay:not(.hidden){
+    display:grid;
+    place-items:center;
+    padding:3.5vh 4vw;
+    overflow:hidden;
+  }
+  #overlay .panel{
+    width:min(100%,1400px);
+    min-height:0;
+    height:min(92vh,920px);
+    padding:clamp(22px,4vh,46px) clamp(28px,5vw,76px);
+    display:grid;
+    grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);
+    grid-template-rows:auto auto auto minmax(120px,1fr) auto;
+    grid-template-areas:
+      "eyebrow eyebrow"
+      "title best"
+      "subtitle souls"
+      "character actions"
+      "hint hint";
+    column-gap:clamp(28px,5vw,76px);
+    row-gap:clamp(8px,1.5vh,16px);
+    align-content:center;
+    justify-items:stretch;
+    text-align:left;
+    border:2px solid #7892a5;
+    border-radius:18px;
+    box-shadow:0 18px 60px #07111dcc,inset 0 0 0 5px #172b4388;
+    background:radial-gradient(ellipse at 25% 20%,#456584 0%,#263c59 58%,#172b43 100%);
+  }
+  #overlay .eyebrow{grid-area:eyebrow;justify-self:center;font-size:clamp(12px,1.2vw,17px);letter-spacing:4px}
+  #overlay h1{grid-area:title;font-size:clamp(54px,7.4vw,104px);line-height:.88;margin:4px 0;align-self:end}
+  #overlay .menu-subtitle{grid-area:subtitle;max-width:480px;margin:0;font-size:clamp(14px,1.35vw,19px);align-self:start}
+  #overlay .character-select{grid-area:character;width:100%;max-width:none;align-self:center;margin:0}
+  #overlay .character-slot{min-height:clamp(76px,10vh,112px);padding:14px 18px}
+  #overlay .character-avatar{width:54px;height:54px}
+  #overlay .menu-record{width:100%;max-width:none;margin:0;padding:clamp(12px,1.8vh,20px) 18px}
+  #overlay .menu-record:nth-of-type(1){grid-area:best}
+  #overlay .soul-record{grid-area:souls}
+  #overlay #start{grid-area:actions;align-self:end;justify-self:stretch;width:100%;min-width:0;margin:0;padding:clamp(15px,2vh,22px);font-size:clamp(20px,2vw,28px);border-radius:8px;box-shadow:0 5px #713e32}
+  #overlay #rebirth{grid-area:rebirth;display:none}
+  #overlay #shop-open{grid-area:shop;display:none}
+  #overlay small{grid-area:hint;justify-self:center;text-align:center;font-size:clamp(11px,1vw,14px);margin:0}
+  #overlay .character-select{grid-row:4}
+  #overlay #start{grid-column:2;grid-row:4;align-self:center}
+  #overlay #rebirth,#overlay #shop-open{display:block;grid-row:5}
+  #overlay #rebirth{grid-column:1;justify-self:start;margin:0}
+  #overlay #shop-open{grid-column:2;justify-self:end;margin:0}
+  #overlay .menu-record:nth-of-type(1){grid-column:2;grid-row:2}
+  #overlay .soul-record{grid-column:2;grid-row:3}
+  #overlay .character-select{grid-column:1;grid-row:4}
+  #overlay #start{grid-column:2;grid-row:4}
+  #overlay #rebirth{grid-column:1;grid-row:5}
+  #overlay #shop-open{grid-column:2;grid-row:5}
+  #overlay small{grid-column:1 / -1;grid-row:6}
+  #overlay .panel:before{top:8%;left:6%}
+  #overlay .panel:after{right:7%;bottom:8%}
+}
