@@ -19,11 +19,30 @@ function playSlimeSound(){
 }
 function playSlimeDeathSound(){
  const ac=unlockAudio();if(!ac)return;const now=ac.currentTime;
- // A short, wet cartoon splat: falling pitch plus a soft filtered noise pop.
- const osc=ac.createOscillator(),og=ac.createGain();osc.type='sine';osc.frequency.setValueAtTime(260,now);osc.frequency.exponentialRampToValueAtTime(48,now+.16);og.gain.setValueAtTime(.0001,now);og.gain.exponentialRampToValueAtTime(.28,now+.009);og.gain.exponentialRampToValueAtTime(.0001,now+.19);osc.connect(og);og.connect(ac.destination);osc.start(now);osc.stop(now+.2);
- const length=Math.floor(ac.sampleRate*.09),buffer=ac.createBuffer(1,length,ac.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<length;i++){const t=i/length;data[i]=(Math.random()*2-1)*Math.pow(1-t,2);}
- const noise=ac.createBufferSource(),filter=ac.createBiquadFilter(),ng=ac.createGain();noise.buffer=buffer;filter.type='lowpass';filter.frequency.setValueAtTime(950,now);filter.frequency.exponentialRampToValueAtTime(180,now+.09);ng.gain.setValueAtTime(.0001,now);ng.gain.exponentialRampToValueAtTime(.2,now+.006);ng.gain.exponentialRampToValueAtTime(.0001,now+.1);noise.connect(filter);filter.connect(ng);ng.connect(ac.destination);noise.start(now);noise.stop(now+.11);
+ // Layered cartoon splat: a deep pitch drop, a rubbery mid tone and a crisp wet pop.
+ const voices=[{type:'sine',from:310,to:52,peak:.25,attack:.006,decay:.22},{type:'triangle',from:155,to:68,peak:.13,attack:.012,decay:.17}];
+ voices.forEach(v=>{const o=ac.createOscillator(),g=ac.createGain();o.type=v.type;o.frequency.setValueAtTime(v.from*(.94+Math.random()*.12),now);o.frequency.exponentialRampToValueAtTime(v.to,now+v.decay);g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(v.peak,now+v.attack);g.gain.exponentialRampToValueAtTime(.0001,now+v.decay);o.connect(g);g.connect(ac.destination);o.start(now);o.stop(now+v.decay+.015)});
+ const length=Math.floor(ac.sampleRate*.14),buffer=ac.createBuffer(1,length,ac.sampleRate),data=buffer.getChannelData(0);
+ for(let i=0;i<length;i++){const t=i/length;data[i]=(Math.random()*2-1)*Math.pow(1-t,2.6);}
+ const noise=ac.createBufferSource(),filter=ac.createBiquadFilter(),ng=ac.createGain();noise.buffer=buffer;filter.type='lowpass';filter.frequency.setValueAtTime(1250,now);filter.frequency.exponentialRampToValueAtTime(130,now+.13);ng.gain.setValueAtTime(.0001,now);ng.gain.exponentialRampToValueAtTime(.24,now+.005);ng.gain.exponentialRampToValueAtTime(.0001,now+.14);noise.connect(filter);filter.connect(ng);ng.connect(ac.destination);noise.start(now);noise.stop(now+.15);
 }
+let musicEnabled=true,musicTimer=null,musicStep=0;
+const melody=[659.25,783.99,987.77,783.99,587.33,659.25,783.99,659.25,523.25,659.25,783.99,659.25,587.33,523.25,440,523.25];
+function musicNote(ac,hz,start,duration,volume,type='square'){
+ const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(hz,start);g.gain.setValueAtTime(.0001,start);g.gain.exponentialRampToValueAtTime(volume,start+.012);g.gain.exponentialRampToValueAtTime(.0001,start+duration);o.connect(g);g.connect(ac.destination);o.start(start);o.stop(start+duration+.02);
+}
+function startSoundtrack(){
+ const ac=unlockAudio();if(!ac||!musicEnabled||musicTimer)return;musicStep=0;
+ musicTimer=setInterval(()=>{if(!musicEnabled||ac.state!=='running')return;const step=musicStep%16,at=ac.currentTime+.025;
+ const hz=melody[step];musicNote(ac,hz,at,.15,.027,'square');
+ if(step%2===0){const bass=[130.81,98,110,87.31][Math.floor(step/4)%4];musicNote(ac,bass,at,.29,.045,'triangle');}
+ if(step===0||step===4||step===8||step===12){const chord=[261.63,329.63,392][Math.floor(step/4)%3];musicNote(ac,chord,at,.24,.012,'sine');}
+ musicStep++;
+ },190);
+}
+function stopSoundtrack(){if(musicTimer){clearInterval(musicTimer);musicTimer=null;}}
+function updateMusicButton(){const b=document.querySelector('#music-toggle');if(b)b.textContent=musicEnabled?'MUSIC: ON':'MUSIC: OFF';}
+
 const characterSprites={
  idle:new Image(),walk:new Image(),jump:new Image()
 };
@@ -186,8 +205,10 @@ document.querySelector('#buy-heart').addEventListener('click',()=>buyShop('heart
 document.querySelector('#buy-air').addEventListener('click',()=>buyShop('air'));
 document.querySelector('#buy-shoot').addEventListener('click',()=>buyShop('shoot'));
 updateShop();
-document.querySelector('#start').addEventListener('click',()=>{unlockAudio();reset();overlay.classList.add('hidden');win.classList.add('hidden');running=true});
-document.querySelector('#again').addEventListener('click',()=>{unlockAudio();reset();win.classList.add('hidden');running=true});
+document.querySelector('#start').addEventListener('click',()=>{unlockAudio();startSoundtrack();reset();overlay.classList.add('hidden');win.classList.add('hidden');running=true});
+document.querySelector('#again').addEventListener('click',()=>{unlockAudio();startSoundtrack();reset();win.classList.add('hidden');running=true});
+document.querySelector('#music-toggle').addEventListener('click',()=>{musicEnabled=!musicEnabled;if(musicEnabled)startSoundtrack();else stopSoundtrack();updateMusicButton();});
+updateMusicButton();
 document.querySelector('#attack').addEventListener('pointerdown',e=>{e.preventDefault();unlockAudio();if(shootingUnlocked)shoot();else attack();});
 const controls=document.querySelector('#controls');
 const pointerModes=new Map();
