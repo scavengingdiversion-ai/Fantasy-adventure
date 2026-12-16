@@ -99,3 +99,34 @@
   #overlay #shop-open{grid-area:auto;grid-column:2;grid-row:5}
   #overlay small{grid-area:auto;grid-column:1 / -1;grid-row:6}
 }
+
+
+/* Compact menu sizing: keep the title screen readable without oversized controls. */
+#overlay .panel{padding:18px 22px;gap:5px}
+#overlay h1{font-size:clamp(34px,6vw,62px);line-height:.92;margin:5px 0}
+#overlay .eyebrow{font-size:10px;letter-spacing:2px}
+#overlay .menu-subtitle{font-size:13px;margin:4px auto 8px}
+#overlay .character-select{max-width:300px;margin:0 auto}
+#overlay .slot-heading{font-size:9px;margin-bottom:5px}
+#overlay .character-slot{min-height:54px;padding:7px 10px;gap:9px}
+#overlay .character-avatar{width:36px;height:36px;font-size:20px}
+#overlay .character-info strong{font-size:12px}
+#overlay .character-info small{font-size:9px}
+#overlay .menu-record{max-width:280px;padding:7px 11px;margin:5px auto}
+#overlay .menu-record span{font-size:9px}
+#overlay .menu-record strong{font-size:17px}
+#overlay #start{min-width:170px;padding:10px 20px;font-size:16px;margin:5px 0}
+#overlay #rebirth,#overlay #shop-open{padding:7px 13px;font-size:10px;margin:3px}
+#overlay small{font-size:9px;margin-top:3px}
+@media (orientation:landscape) and (min-aspect-ratio:4/3) and (min-height:420px){
+ #overlay:not(.hidden){padding:2vh 3vw}
+ #overlay .panel{width:min(100%,1050px);height:min(88vh,680px);padding:14px 28px;column-gap:28px;row-gap:5px;border-radius:14px}
+ #overlay h1{font-size:clamp(38px,5vw,68px)}
+ #overlay .menu-subtitle{font-size:12px}
+ #overlay .character-slot{min-height:50px;padding:6px 9px}
+ #overlay .character-avatar{width:34px;height:34px}
+ #overlay .menu-record{padding:6px 10px}
+ #overlay #start{padding:10px 14px;font-size:16px}
+ #overlay #rebirth,#overlay #shop-open{padding:6px 10px;font-size:9px}
+ #overlay small{font-size:8px}
+}
