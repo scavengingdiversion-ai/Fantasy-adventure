@@ -100,13 +100,14 @@ function drawHero(){
  else ctx.drawImage(sprite,Math.round(x),Math.round(y),width,height);
  ctx.restore();
 }
-function draw(){ctx.clearRect(0,0,W,H);const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#75b6c4');sky.addColorStop(1,'#d4d69b');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
- // distant hills and stars/sun
- ctx.fillStyle='#80a982';ctx.beginPath();ctx.moveTo(0,350);for(let x=0;x<=W+80;x+=80)ctx.lineTo(x,300+Math.sin((x+camera*.15)/90)*34);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
- ctx.fillStyle='#ffe7a0';ctx.fillRect(W-120,85,42,42);
+function biomeAt(x){const phase=((Math.floor(x)%14000)+14000)%14000;return phase>=7000&&phase<12000?'night':'day';}
+function draw(){ctx.clearRect(0,0,W,H);const night=biomeAt(player.x)==='night';const sky=ctx.createLinearGradient(0,0,0,H);if(night){sky.addColorStop(0,'#101b3d');sky.addColorStop(1,'#35466d');}else{sky.addColorStop(0,'#75b6c4');sky.addColorStop(1,'#d4d69b');}ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ // distant hills and biome-specific sky details
+ if(night){ctx.fillStyle='#f1edc9';ctx.beginPath();ctx.arc(W-132,91,25,0,Math.PI*2);ctx.fill();ctx.fillStyle='#101b3d';ctx.beginPath();ctx.arc(W-121,82,23,0,Math.PI*2);ctx.fill();for(let i=0;i<65;i++){const sx=((i*137-camera*.11)%(W+40)+(W+40))%(W+40),sy=24+(i*53%220);ctx.globalAlpha=.45+(Math.sin(frame*.035+i)*.25);ctx.fillStyle='#fff5cf';ctx.fillRect(Math.round(sx),Math.round(sy),i%5===0?3:2,i%5===0?3:2);}ctx.globalAlpha=1;}else{ctx.fillStyle='#ffe7a0';ctx.fillRect(W-120,85,42,42);}
+ ctx.fillStyle=night?'#26385c':'#80a982';ctx.beginPath();ctx.moveTo(0,350);for(let x=0;x<=W+80;x+=80)ctx.lineTo(x,300+Math.sin((x+camera*.15)/90)*34);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
  
  // ground and platforms
- platforms.forEach(p=>{rect(p.x,p.y,p.w,p.h,'#704a37');rect(p.x,p.y,p.w,9,'#5ca05b');for(let x=p.x;x<p.x+p.w;x+=26)rect(x,p.y+14,18,5,'#8c6144')});
+ platforms.forEach(p=>{const nightPlatform=biomeAt(p.x)==='night';rect(p.x,p.y,p.w,p.h,nightPlatform?'#302b49':'#704a37');rect(p.x,p.y,p.w,9,nightPlatform?'#526b83':'#5ca05b');for(let x=p.x;x<p.x+p.w;x+=26)rect(x,p.y+14,18,5,nightPlatform?'#48405f':'#8c6144')});
  // coins
  pickups.forEach(c=>{if(c.taken)return;let bob=Math.sin(frame*.12+c.x)*4;rect(c.x-5,c.y-8+bob,10,16,'#e5a92e');rect(c.x-2,c.y-5+bob,4,10,'#fff0a1')});
  // slimes
