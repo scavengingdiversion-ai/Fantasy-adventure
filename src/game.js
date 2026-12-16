@@ -118,7 +118,6 @@ function sliceHeroRow(sheet,rowTop,centers,count,type){
   const c=document.createElement('canvas');c.width=outW;c.height=cellH;
   if(maxX>=minX&&maxY>=minY){
    const sw=maxX-minX+1,sh=maxY-minY+1,trim=document.createElement('canvas');trim.width=sw;trim.height=sh;
-   trim.getContext('2d').putImageData(new ImageData(p.slice((minY*cellW+minX)*4,(minY*cellW+minX)*4),sw,sh),0,0);
    const tg=trim.getContext('2d'),crop=sg.getImageData(minX,minY,sw,sh);tg.putImageData(crop,0,0);
    c.getContext('2d').drawImage(trim,Math.round((outW-sw)/2),cellH-sh);
   }
