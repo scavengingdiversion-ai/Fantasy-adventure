@@ -54,21 +54,18 @@ Object.keys(characterSprites).forEach(type=>{characterSprites[type].addEventList
 ctx.imageSmoothingEnabled=false;
 const healthEl=document.querySelector('#health'),coinsEl=document.querySelector('#coins');
 const overlay=document.querySelector('#overlay'),win=document.querySelector('#win');
-let W=960,H=540,viewScale=1,dpr=1,running=false,coins=0,health=3,camera=0,frame=0,facing=1;
+let W=960,H=540,viewScale=1,dpr=1,running=false,coins=0,health=3,camera=0,frame=0,facing=1,distance=0,difficulty=0,nextSpawnX=0;
 const keys={left:false,right:false,jump:false};
 const pointerDirections=new Map(),pointerJumps=new Set(),keyDirections=new Map();
 function horizontalInput(){if(pointerDirections.size){const p=[...pointerDirections.values()];return p[p.length-1]}const k=[...keyDirections.values()];return k.length?k[k.length-1]:0}
 let jumpWasDown=false;
-const world={width:2600,ground:455};
-const player={x:360,y:300,w:32,h:44,vx:0,vy:0,onGround:false,invuln:0,jumpsLeft:2};
-const platforms=[
-{x:0,y:455,w:520,h:90},{x:570,y:455,w:390,h:90},{x:1010,y:455,w:440,h:90},{x:1510,y:455,w:390,h:90},{x:1970,y:455,w:630,h:90},
-{x:210,y:365,w:110,h:18},{x:390,y:300,w:100,h:18},{x:680,y:365,w:120,h:18},{x:850,y:300,w:110,h:18},{x:1110,y:365,w:130,h:18},{x:1320,y:300,w:110,h:18},{x:1600,y:365,w:120,h:18},{x:1790,y:300,w:110,h:18},{x:2070,y:365,w:120,h:18},{x:2260,y:300,w:130,h:18}
-];
-const coinSpots=[ [245,330],[430,265],[720,330],[900,265],[1160,330],[1370,265],[1650,330],[1840,265],[2120,330],[2320,265],[520,410],[1450,410],[1940,410] ];
-const pickups=coinSpots.map(([x,y])=>({x,y,taken:false}));
-const slimes=[{x:350,y:427,w:28,h:24,vx:1.1,min:325,max:490,alive:true},{x:1150,y:427,w:28,h:24,vx:1.3,min:1050,max:1410,alive:true},{x:1710,y:427,w:28,h:24,vx:1.5,min:1530,max:1880,alive:true}];
-const portal={x:2470,y:375,w:42,h:80};
+const world={ground:455};
+const player={x:120,y:300,w:32,h:44,vx:0,vy:0,onGround:false,invuln:0,jumpsLeft:2};
+let platforms=[],pickups=[],slimes=[];let randomState=1;
+function rand(){randomState=(randomState*1664525+1013904223)>>>0;return randomState/4294967296}
+function addPlatform(x,y,w){platforms.push({x,y,w,h:90});if(rand()<.78)pickups.push({x:x+30+rand()*Math.max(0,w-60),y:y-35,taken:false});if(rand()<Math.min(.62,.18+difficulty*.025)){const sx=x+35+rand()*Math.max(0,w-95);slimes.push({x:sx,y:y-28,w:28,h:24,vx:(.8+rand()*.6)*(rand()<.5?-1:1),min:x+8,max:x+w-36,alive:true});}}
+function generateAhead(){while(nextSpawnX<player.x+W*2.2){const gap=75+rand()*Math.min(105,75+difficulty*2),x=nextSpawnX+gap,w=125+rand()*145,prevY=platforms.length?platforms[platforms.length-1].y:455,maxStep=Math.min(75,48+difficulty*.5),y=Math.max(300,Math.min(455,prevY+(rand()-.5)*maxStep*2));addPlatform(x,y,w);nextSpawnX=x+w;}}
+function resetWorld(){platforms=[];pickups=[];slimes=[];randomState=(Date.now()^Math.floor(Math.random()*0xffffffff))>>>0;difficulty=0;distance=0;nextSpawnX=0;addPlatform(0,455,650);nextSpawnX=650;generateAhead();}
 function resize(){dpr=Math.min(devicePixelRatio||1,2);const viewportW=innerWidth,viewportH=innerHeight;viewScale=Math.min(viewportW/960,viewportH/540);W=viewportW/viewScale;H=viewportH/viewScale;canvas.width=Math.round(viewportW*dpr);canvas.height=Math.round(viewportH*dpr);canvas.style.width=viewportW+'px';canvas.style.height=viewportH+'px';ctx.setTransform(dpr*viewScale,0,0,dpr*viewScale,0,0);}
 addEventListener('resize',resize);resize();
 function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x-camera),Math.round(y),w,h)}
@@ -98,23 +95,22 @@ function draw(){ctx.clearRect(0,0,W,H);const sky=ctx.createLinearGradient(0,0,0,
  pickups.forEach(c=>{if(c.taken)return;let bob=Math.sin(frame*.12+c.x)*4;rect(c.x-5,c.y-8+bob,10,16,'#e5a92e');rect(c.x-2,c.y-5+bob,4,10,'#fff0a1')});
  // slimes
  slimes.forEach(s=>{if(!s.alive)return;rect(s.x,s.y+8,s.w,s.h-8,'#4b9b66');rect(s.x+4,s.y,s.w-8,12,'#68c47d');rect(s.x+7,s.y+8,4,5,'#142a35');rect(s.x+19,s.y+8,4,5,'#142a35')});
- // portal
- rect(portal.x,portal.y,portal.w,portal.h,'#533b79');rect(portal.x+6,portal.y+7,portal.w-12,portal.h-7,'#9b76c5');rect(portal.x+12,portal.y+14,portal.w-24,portal.h-14,'#6de0cf');rect(portal.x+16,portal.y+23,5,5,'#fff');
+ // endless-run distance marker
+ ctx.fillStyle='#203b35aa';ctx.fillRect(W/2-74,12,148,25);ctx.fillStyle='#fff';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText(Math.floor(distance/10)+' m',W/2,30);
  drawHero();
  // vignette / ground hint
  ctx.fillStyle='#203b3540';ctx.fillRect(0,H-5,W,5);
 }
 function collide(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
-function reset(){player.x=360;player.y=300;player.vx=0;player.vy=0;player.invuln=0;player.jumpsLeft=2;jumpWasDown=false;camera=0;facing=1;coins=0;health=3;pickups.forEach(c=>c.taken=false);slimes.forEach((s,i)=>{s.alive=true;s.x=[350,1150,1710][i]});healthEl.textContent=health;coinsEl.textContent=coins}
-function update(){if(!running)return;frame++;player.vx=horizontalInput()*4.4;if(player.vx<-.1)facing=-1;else if(player.vx>.1)facing=1;player.x=Math.max(0,Math.min(world.width-player.w,player.x+player.vx));if(keys.jump&&!jumpWasDown&&player.jumpsLeft>0){player.vy=player.jumpsLeft===2?-10.8:-9.2;player.onGround=false;player.jumpsLeft--}jumpWasDown=keys.jump;player.vy=Math.min(12,player.vy+.48);let oldY=player.y;player.y+=player.vy;player.onGround=false;
+function reset(){player.x=120;player.y=300;player.vx=0;player.vy=0;player.invuln=0;player.jumpsLeft=2;jumpWasDown=false;camera=0;facing=1;coins=0;health=3;resetWorld();healthEl.textContent=health;coinsEl.textContent=coins}
+function update(){if(!running)return;frame++;player.vx=horizontalInput()*4.4;if(player.vx<-.1)facing=-1;else if(player.vx>.1)facing=1;player.x=Math.max(0,player.x+player.vx);distance=Math.max(distance,player.x);difficulty=Math.floor(distance/1800);generateAhead();if(keys.jump&&!jumpWasDown&&player.jumpsLeft>0){player.vy=player.jumpsLeft===2?-10.8:-9.2;player.onGround=false;player.jumpsLeft--}jumpWasDown=keys.jump;player.vy=Math.min(12,player.vy+.48);let oldY=player.y;player.y+=player.vy;player.onGround=false;
  platforms.forEach(p=>{if(player.x+player.w>p.x&&player.x<p.x+p.w&&oldY+player.h<=p.y&&player.y+player.h>=p.y&&player.vy>=0){player.y=p.y-player.h;player.vy=0;player.onGround=true;player.jumpsLeft=2}});
- if(player.y>H+80){hurt();player.y=300;player.x=Math.max(20,player.x-120)}
+ if(player.y>H+80){hurt();player.y=300;player.x=Math.max(camera+30,player.x-150);player.vy=0}
  pickups.forEach(c=>{if(!c.taken&&Math.abs((player.x+14)-c.x)<20&&Math.abs((player.y+18)-c.y)<24){c.taken=true;coins++;coinsEl.textContent=coins;playCoinSound()}});
  slimes.forEach(s=>{if(!s.alive)return;s.x+=s.vx;if(s.x<s.min||s.x>s.max)s.vx*=-1;if(collide(player,s)){if(player.vy>1&&player.y+player.h-s.y<18){s.alive=false;playSlimeSound();player.vy=-7}else if(player.invuln<=0)hurt()}});
- if(player.invuln>0)player.invuln--;if(collide(player,portal)){running=false;win.classList.remove('hidden')}
- camera=Math.max(0,Math.min(world.width-W,player.x-W*.36));
+ if(player.invuln>0)player.invuln--;camera=Math.max(0,player.x-W*.36);const cutoff=camera-260;platforms=platforms.filter(p=>p.x+p.w>cutoff);pickups=pickups.filter(c=>c.x>cutoff&&!c.taken);slimes=slimes.filter(s=>s.x+s.w>cutoff&&s.alive);
 }
-function hurt(){health--;healthEl.textContent=health;player.invuln=75;player.vy=-6;if(health<=0){running=false;overlay.classList.remove('hidden');overlay.querySelector('h1').innerHTML='TRY<br><em>AGAIN</em>';overlay.querySelector('p').textContent='The forest is dangerous. Your coins: '+coins;document.querySelector('#start').textContent='RESTART QUEST';}}
+function hurt(){health--;healthEl.textContent=health;player.invuln=75;player.vy=-6;if(health<=0){running=false;overlay.classList.remove('hidden');overlay.querySelector('h1').innerHTML='RUN<br><em>OVER</em>';overlay.querySelector('p').textContent='Distance: '+Math.floor(distance/10)+' m · Coins: '+coins;document.querySelector('#start').textContent='RUN AGAIN';}}
 let lastTime=0,accumulator=0;function loop(time=0){const elapsed=Math.min(50,time-lastTime||1000/60);lastTime=time;accumulator+=elapsed;while(accumulator>=1000/60){update();accumulator-=1000/60}draw();requestAnimationFrame(loop)}loop();
 document.querySelector('#start').addEventListener('click',()=>{unlockAudio();reset();overlay.classList.add('hidden');win.classList.add('hidden');running=true});
 document.querySelector('#again').addEventListener('click',()=>{unlockAudio();reset();win.classList.add('hidden');running=true});
