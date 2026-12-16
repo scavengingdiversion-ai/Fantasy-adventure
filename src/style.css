@@ -168,3 +168,21 @@
  #overlay .character-slot{min-height:38px}
  #overlay small{display:none}
 }
+
+/* Smaller shop and settings dialogs with compact top-right exit controls. */
+#shop:not(.hidden),#settings:not(.hidden){display:grid;place-items:center;padding:12px;overflow:hidden;background:#101a2bd9}
+#shop .shop-panel,#settings .settings-panel{position:relative;width:min(88vw,440px);max-height:84vh;min-height:0;height:auto;padding:24px clamp(16px,4vw,30px) 20px;gap:8px;overflow:auto;border:2px solid #7892a5;border-radius:14px;background:radial-gradient(ellipse at 50% 15%,#456584 0%,#263c59 60%,#172b43 100%);box-shadow:0 14px 42px #07111ddd}
+#shop .shop-panel h1{font-size:clamp(30px,5vw,46px);line-height:.95;margin:2px 0 4px}
+#shop .shop-panel .eyebrow,#settings .settings-panel .eyebrow{font-size:9px;letter-spacing:2px}
+#shop .shop-balances{width:100%;padding:8px 10px;font-size:11px}
+#shop .shop-panel p{font-size:12px;margin:2px 0 5px}
+#shop .shop-buy{width:100%;max-width:330px;padding:10px 12px;margin:3px 0;font-size:11px;border-radius:5px}
+#shop .shop-close,#settings .settings-close{position:absolute;top:9px;right:9px;width:30px;height:30px;min-width:30px;display:grid;place-items:center;margin:0;padding:0;border-radius:50%;font-size:17px;line-height:1;box-shadow:1px 1px #17243a}
+#shop .shop-panel .eyebrow{padding:0 34px}
+#settings .settings-panel h1{font-size:clamp(30px,5vw,46px);margin:8px 0 14px}
+#settings .settings-row{width:100%;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #7892a5;border-radius:7px;background:#172b43;color:#f5cf78;font-size:12px;font-weight:1000;letter-spacing:1px}
+#settings .settings-toggle{padding:8px 11px;border:1px solid #f5cf78;border-radius:5px;background:#304e68;color:#fff;font-size:10px;font-weight:1000}
+#settings .settings-note{font-size:11px;margin:3px 0 0}
+#overlay .top-settings{display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:4px;border:1px solid #f5cf78;border-radius:6px;background:#263b52;color:#f5cf78;font-size:18px;font-weight:900;box-shadow:2px 2px #17243a}
+#overlay .top-settings:active,#overlay .top-shop:active,#overlay .top-play:active{transform:translate(1px,1px)}
+@media(max-height:420px){#shop .shop-panel,#settings .settings-panel{max-height:94vh;padding:20px 14px 12px;gap:4px}#shop .shop-panel h1,#settings .settings-panel h1{font-size:28px;margin:2px 0}#shop .shop-buy{padding:7px 9px;margin:1px 0}#shop .shop-panel p,#settings .settings-note{display:none}}
