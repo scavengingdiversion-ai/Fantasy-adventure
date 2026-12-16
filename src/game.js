@@ -109,13 +109,29 @@ function sliceHeroRow(sheet,rowTop,centers,count,type){
   const sg=source.getContext('2d',{willReadFrequently:true});
   sg.drawImage(sheet,cx-cellW/2,rowTop,cellW,cellH,0,0,cellW,cellH);
   const pixels=sg.getImageData(0,0,cellW,cellH),p=pixels.data;
-  // Keep the connected character silhouette (body and held weapon), discarding
-  // detached particles and stray artwork from neighboring sprite cells.
-  const seen=new Uint8Array(cellW*cellH),components=[];
-  for(let y=0;y<cellH;y++)for(let x=0;x<cellW;x++){
-   const i=(y*cellW+x)*4;
-   if(p[i+3]&&p[i]>145&&p[i]<180&&Math.abs(p[i]-p[i+1])<5&&Math.abs(p[i]-p[i+2])<5)p[i+3]=0;
+  // Remove only background pixels connected to the frame edge. This avoids
+  // punching holes in similarly coloured parts of the dwarf or its weapon.
+  const bgSeen=new Uint8Array(cellW*cellH),bgStack=[];
+  const cornerIds=[0,cellW-1,(cellH-1)*cellW,cellH*cellW-1];
+  const cornerColours=cornerIds.map(at=>{const i=at*4;return p[i+3]>12?[p[i],p[i+1],p[i+2]]:null;}).filter(Boolean);
+  const nearBackground=at=>{
+   const i=at*4;if(p[i+3]<=12)return false;
+   const r=p[i],g=p[i+1],b=p[i+2],grey=Math.max(r,g,b)-Math.min(r,g,b);
+   if(grey<18&&r>65&&r<225)return true;
+   return cornerColours.some(c=>Math.max(Math.abs(r-c[0]),Math.abs(g-c[1]),Math.abs(b-c[2]))<24);
+  };
+  for(let x=0;x<cellW;x++){bgStack.push(x,(cellH-1)*cellW+x);}
+  for(let y=1;y<cellH-1;y++){bgStack.push(y*cellW,y*cellW+cellW-1);}
+  while(bgStack.length){
+   const at=bgStack.pop();if(bgSeen[at]||!nearBackground(at))continue;
+   bgSeen[at]=1;p[at*4+3]=0;
+   const x=at%cellW,y=Math.floor(at/cellW);
+   if(x>0)bgStack.push(at-1);if(x<cellW-1)bgStack.push(at+1);
+   if(y>0)bgStack.push(at-cellW);if(y<cellH-1)bgStack.push(at+cellW);
   }
+  // Keep the connected character silhouette (including a held weapon), while
+  // removing small detached specks that are not part of the character.
+  const seen=new Uint8Array(cellW*cellH),components=[];
   for(let y=0;y<cellH;y++)for(let x=0;x<cellW;x++){
    const start=y*cellW+x,si=start*4;
    if(seen[start]||p[si+3]<=12)continue;
@@ -141,12 +157,11 @@ function sliceHeroRow(sheet,rowTop,centers,count,type){
   }
   let minX=cellW,minY=cellH,maxX=-1,maxY=-1;
   for(let y=0;y<cellH;y++)for(let x=0;x<cellW;x++)if(p[(y*cellW+x)*4+3]>12){minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);}
-  const c=document.createElement('canvas');c.width=outW;c.height=cellH;
+  const c=document.createElement('canvas');
   if(maxX>=minX&&maxY>=minY){
-   const sw=maxX-minX+1,sh=maxY-minY+1,trim=document.createElement('canvas');trim.width=sw;trim.height=sh;
-   const tg=trim.getContext('2d'),crop=sg.getImageData(minX,minY,sw,sh);tg.putImageData(crop,0,0);
-   c.getContext('2d').drawImage(trim,Math.round((outW-sw)/2),cellH-sh);
-  }
+   const sw=maxX-minX+1,sh=maxY-minY+1;c.width=sw;c.height=sh;
+   c.getContext('2d').putImageData(sg.getImageData(minX,minY,sw,sh),0,0);
+  }else{c.width=1;c.height=1;}
   frames.push(c);
  });
  spriteFrames[type]=frames;
