@@ -129,6 +129,26 @@ function sliceHeroRow(sheet,rowTop,centers,count,type){
    if(x>0)bgStack.push(at-1);if(x<cellW-1)bgStack.push(at+1);
    if(y>0)bgStack.push(at-cellW);if(y<cellH-1)bgStack.push(at+cellW);
   }
+  // Some source frames contain a solid purple/grey matte inset from the
+  // crop edge. Detect the dominant opaque border colour and remove matching
+  // pixels everywhere in the frame, not just in the edge-connected region.
+  const borderCounts=new Map();
+  for(let y=0;y<cellH;y++)for(let x=0;x<cellW;x++){
+   if(x!==0&&x!==cellW-1&&y!==0&&y!==cellH-1)continue;
+   const i=(y*cellW+x)*4;if(p[i+3]<=12)continue;
+   const key=(p[i]>>4)+','+(p[i+1]>>4)+','+(p[i+2]>>4);
+   borderCounts.set(key,(borderCounts.get(key)||0)+1);
+  }
+  let matteKey='',matteCount=0;
+  for(const [key,n] of borderCounts)if(n>matteCount){matteKey=key;matteCount=n;}
+  if(matteKey&&matteCount>=Math.max(5,(cellW+cellH)*.06)){
+   const mc=matteKey.split(',').map(v=>Number(v)*16+8);
+   for(let at=0;at<cellW*cellH;at++){
+    const i=at*4;if(p[i+3]<=12)continue;
+    const distance=Math.max(Math.abs(p[i]-mc[0]),Math.abs(p[i+1]-mc[1]),Math.abs(p[i+2]-mc[2]));
+    if(distance<=34)p[i+3]=0;
+   }
+  }
   // Keep the connected character silhouette (including a held weapon), while
   // removing small detached specks that are not part of the character.
   const seen=new Uint8Array(cellW*cellH),components=[];
