@@ -110,7 +110,7 @@ const DOUBLE_TAP_MS=300,SPRINT_FRAMES=48;
 function noteDirectionTap(dir){if(!dir)return;const now=performance.now();if(dir===lastTappedDirection&&now-lastDirectionTap<=DOUBLE_TAP_MS){sprintDirection=dir;lastDirectionTap=0;lastTappedDirection=0;}else{lastTappedDirection=dir;lastDirectionTap=now;}}
 const world={ground:455};
 const player={x:120,y:300,w:32,h:44,vx:0,vy:0,onGround:false,invuln:0,jumpsLeft:2};
-let platforms=[],pickups=[],chests=[],slimes=[],puzzles=[];let randomState=1;let boss=null,nextBossCheckX=2200,nextPuzzleX=1200;
+let platforms=[],pickups=[],chests=[],slimes=[],puzzles=[],houses=[];let randomState=1;let boss=null,nextBossCheckX=2200,nextPuzzleX=1200,nextHouseX=1650;
 function rand(){randomState=(randomState*1664525+1013904223)>>>0;return randomState/4294967296}
 const UPGRADE_DISTANCE=6000; // Shared threshold for slime evolution, checkpoints, and boss scaling.
 function upgradeLevelAt(x){return Math.floor(Math.max(0,x)/UPGRADE_DISTANCE);}
@@ -122,8 +122,8 @@ function generateAhead(){while(nextSpawnX<player.x+W*2.2){if(nextSpawnX>=nextBos
  platforms.push({x:nextSpawnX,y:455,w:gap+w,h:90,groundBridge:true});
  if(rand()<Math.min(.78,.34+difficulty*.035)){const sx=nextSpawnX+gap+25+rand()*Math.max(10,w-55),level=upgradeLevelAt(sx),hp=mobMaxHealth(level);slimes.push({x:sx,y:427,w:28,h:28,level,hp,maxHp:hp,vx:(.65+rand()*.55)*(rand()<.5?-1:1),min:nextSpawnX+gap+8,max:nextSpawnX+gap+w-36,alive:true});}
  if(rand()<.72)addPlatform(x,y,w);
- nextSpawnX=x+w;}while(nextPuzzleX<player.x+W*2.2){const type=['JUMP','ATTACK','DASH'][Math.floor(rand()*3)];puzzles.push({x:nextPuzzleX,y:427,type,solved:false});nextPuzzleX+=1050+rand()*850;}}
-function resetWorld(){platforms=[];pickups=[];chests=[];slimes=[];puzzles=[];boss=null;nextPuzzleX=checkpoint+1200;randomState=(Date.now()^Math.floor(Math.random()*0xffffffff))>>>0;distance=checkpoint;difficulty=upgradeLevelAt(checkpoint);nextBossCheckX=checkpoint+2200;nextSpawnX=checkpoint;const startX=checkpoint;addPlatform(startX,455,650);nextSpawnX=startX+650;generateAhead();}
+ nextSpawnX=x+w;}while(nextPuzzleX<player.x+W*2.2){const type=['JUMP','ATTACK','DASH'][Math.floor(rand()*3)];puzzles.push({x:nextPuzzleX,y:427,type,solved:false});nextPuzzleX+=1050+rand()*850;}while(nextHouseX<player.x+W*2.2){houses.push({x:nextHouseX,y:455,w:116,h:104,unlocked:false,open:false});nextHouseX+=1900+rand()*1500;}}
+function resetWorld(){platforms=[];pickups=[];chests=[];slimes=[];puzzles=[];houses=[];boss=null;nextPuzzleX=checkpoint+1200;nextHouseX=checkpoint+1650;randomState=(Date.now()^Math.floor(Math.random()*0xffffffff))>>>0;distance=checkpoint;difficulty=upgradeLevelAt(checkpoint);nextBossCheckX=checkpoint+2200;nextSpawnX=checkpoint;const startX=checkpoint;addPlatform(startX,455,650);nextSpawnX=startX+650;generateAhead();}
 function resize(){dpr=Math.min(devicePixelRatio||1,2);const viewportW=innerWidth,viewportH=innerHeight;viewScale=Math.min(viewportW/960,viewportH/540);W=viewportW/viewScale;H=viewportH/viewScale;canvas.width=Math.round(viewportW*dpr);canvas.height=Math.round(viewportH*dpr);canvas.style.width=viewportW+'px';canvas.style.height=viewportH+'px';ctx.setTransform(dpr*viewScale,0,0,dpr*viewScale,0,0);}
 addEventListener('resize',resize);resize();
 function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x-camera),Math.round(y),w,h)}
@@ -154,6 +154,20 @@ function draw(){ctx.clearRect(0,0,W,H);const night=nightBlendAt(player.x);const 
  
  // ground and platforms
  platforms.forEach(p=>{const shade=nightBlendAt(p.x);rect(p.x,p.y,p.w,p.h,mixColour('#704a37','#302b49',shade));rect(p.x,p.y,p.w,9,mixColour('#5ca05b','#526b83',shade));for(let x=p.x;x<p.x+p.w;x+=26)rect(x,p.y+14,18,5,mixColour('#8c6144','#48405f',shade))});
+ // Small roadside houses with doors that can be opened by interacting nearby.
+ houses.forEach(h=>{
+  const hx=h.x-camera,hy=h.y-h.h;
+  ctx.fillStyle='#513c43';ctx.fillRect(Math.round(hx-7),Math.round(hy+35),h.w+14,h.h-35);
+  ctx.fillStyle='#d6a66a';ctx.fillRect(Math.round(hx),Math.round(hy+38),h.w,h.h-38);
+  ctx.fillStyle='#9b563f';ctx.beginPath();ctx.moveTo(hx-12,hy+42);ctx.lineTo(hx+h.w/2,hy-12);ctx.lineTo(hx+h.w+12,hy+42);ctx.closePath();ctx.fill();
+  ctx.fillStyle='#704536';ctx.fillRect(Math.round(hx+13),Math.round(hy+57),22,20);ctx.fillRect(Math.round(hx+h.w-35),Math.round(hy+57),22,20);
+  ctx.fillStyle='#b9dce0';ctx.fillRect(Math.round(hx+16),Math.round(hy+60),16,14);ctx.fillRect(Math.round(hx+h.w-32),Math.round(hy+60),16,14);
+  ctx.fillStyle='#68412f';ctx.fillRect(Math.round(hx+43),Math.round(hy+58),31,47);
+  ctx.fillStyle=h.open?'#38271f':h.unlocked?'#e5bd70':'#9b563f';ctx.fillRect(Math.round(hx+46),Math.round(hy+61),25,44);
+  if(!h.open){ctx.fillStyle='#f5cf78';ctx.fillRect(Math.round(hx+65),Math.round(hy+81),3,3);}
+  ctx.fillStyle='#fff';ctx.font='bold 10px system-ui';ctx.textAlign='center';ctx.fillText(h.unlocked?(h.open?'OPEN':'UNLOCKED'):'LOCKED',Math.round(hx+h.w/2),Math.round(hy-17));
+  if(Math.abs(player.x+player.w/2-(h.x+h.w/2))<88){ctx.fillStyle='#172b43dd';ctx.fillRect(Math.round(hx+13),Math.round(hy-42),h.w-26,19);ctx.fillStyle='#fff';ctx.font='bold 10px system-ui';ctx.fillText(h.open?'DOOR OPEN':h.unlocked?'INTERACT: CLOSE':'INTERACT: UNLOCK',Math.round(hx+h.w/2),Math.round(hy-29));}
+ });
  // shots
  projectiles.forEach(p=>rect(p.x-5,p.y-3,12,6,'#ffe36b'));
  // coins
@@ -182,11 +196,18 @@ function update(){if(!running)return;frame++;if(attackCooldown>0)attackCooldown-
  pickups.forEach(c=>{if(!c.taken&&Math.abs((player.x+14)-c.x)<20&&Math.abs((player.y+18)-c.y)<24){c.taken=true;coins++;bankCoins++;coinsEl.textContent=coins;saveBankCoins();playCoinSound()}});
  chests.forEach(c=>{if(!c.opened&&Math.abs((player.x+player.w/2)-c.x)<28&&Math.abs((player.y+player.h/2)-(c.y+10))<34){c.opened=true;awardSoul(c.amount);playCoinSound()}});
  slimes.forEach(s=>{if(!s.alive)return;s.x+=s.vx;if(s.x<s.min||s.x>s.max)s.vx*=-1;if(collide(player,s)){if(player.vy>0&&oldY+player.h<=s.y+10){s.hp-=damage;if(s.hp<=0){s.alive=false;awardSoul();playSlimeDeathSound();}player.vy=-4.5;player.onGround=false;player.jumpsLeft=airJump?3:2;}else if(player.invuln<=0)hurt();}});
- projectiles.forEach(p=>{p.x+=p.vx;p.life--;slimes.forEach(s=>{if(s.alive&&p.x>=s.x&&p.x<=s.x+s.w&&p.y>=s.y&&p.y<=s.y+s.h){s.hp-=damage;p.life=0;if(s.hp<=0){s.alive=false;awardSoul();playSlimeDeathSound();}}});if(boss&&!boss.defeated&&p.x>=boss.x&&p.x<=boss.x+boss.w&&p.y>=boss.y&&p.y<=boss.y+boss.h){boss.hp-=damage;p.life=0;if(boss.hp<=0){boss.defeated=true;awardSoul(10);playSlimeDeathSound();}}});projectiles=projectiles.filter(p=>p.life>0&&p.x>camera-80&&p.x<camera+W+80);if(player.invuln>0)player.invuln--;camera=Math.max(camera,player.x-W*.36);const cutoff=camera-260;platforms=platforms.filter(p=>p.x+p.w>cutoff);pickups=pickups.filter(c=>c.x>cutoff&&!c.taken);chests=chests.filter(c=>c.x>cutoff&&!c.opened);slimes=slimes.filter(s=>s.x+s.w>cutoff&&s.alive);puzzles=puzzles.filter(p=>p.x>cutoff&&!p.solved);
+ projectiles.forEach(p=>{p.x+=p.vx;p.life--;slimes.forEach(s=>{if(s.alive&&p.x>=s.x&&p.x<=s.x+s.w&&p.y>=s.y&&p.y<=s.y+s.h){s.hp-=damage;p.life=0;if(s.hp<=0){s.alive=false;awardSoul();playSlimeDeathSound();}}});if(boss&&!boss.defeated&&p.x>=boss.x&&p.x<=boss.x+boss.w&&p.y>=boss.y&&p.y<=boss.y+boss.h){boss.hp-=damage;p.life=0;if(boss.hp<=0){boss.defeated=true;awardSoul(10);playSlimeDeathSound();}}});projectiles=projectiles.filter(p=>p.life>0&&p.x>camera-80&&p.x<camera+W+80);if(player.invuln>0)player.invuln--;camera=Math.max(camera,player.x-W*.36);const cutoff=camera-260;platforms=platforms.filter(p=>p.x+p.w>cutoff);pickups=pickups.filter(c=>c.x>cutoff&&!c.taken);chests=chests.filter(c=>c.x>cutoff&&!c.opened);slimes=slimes.filter(s=>s.x+s.w>cutoff&&s.alive);puzzles=puzzles.filter(p=>p.x>cutoff&&!p.solved);houses=houses.filter(h=>h.x+h.w>cutoff);
  if(boss&&!boss.defeated){if(boss.mode==='patrol'){boss.x+=boss.vx*boss.patrolDir;if(boss.x<=boss.min){boss.x=boss.min;boss.patrolDir=1;}else if(boss.x>=boss.max){boss.x=boss.max;boss.patrolDir=-1;}boss.attackTimer--;if(boss.attackTimer<=0){boss.mode='aim';boss.aimTimer=65;boss.targetX=Math.max(boss.min,Math.min(boss.max,player.x+player.w/2-boss.w/2));boss.patrolDir=boss.targetX>=boss.x?1:-1;}}else if(boss.mode==='aim'){boss.aimTimer--;if(boss.aimTimer<=0){boss.mode='leap';boss.vy=-11.5;boss.vx=Math.max(-7.2,Math.min(7.2,(boss.targetX-boss.x)/28));}}else if(boss.mode==='leap'){boss.x+=boss.vx;boss.vx*=.992;boss.vy+=.43;boss.y+=boss.vy;if(boss.y>=boss.baseY){boss.y=boss.baseY;boss.vy=0;boss.vx=1.25;boss.mode='patrol';boss.attackTimer=240+Math.floor(rand()*240);}}// Keep the player on the entrance side even while the boss leaps or changes direction.
  if(collide(player,boss)&&player.invuln<=0){const fromLeft=player.x+player.w/2<boss.x+boss.w/2;player.x=fromLeft?boss.x-player.w-2:boss.x+boss.w+2;player.vx=fromLeft?-4:4;hurt();}}
 }
 let attackCooldown=0,projectiles=[];
+function interact(){
+ if(!running)return;
+ const h=houses.find(v=>Math.abs(player.x+player.w/2-(v.x+v.w/2))<88&&Math.abs(player.y+player.h-v.y)<75);
+ if(!h)return;
+ if(!h.unlocked){h.unlocked=true;playCoinSound();}
+ else h.open=!h.open;
+}
 function solvePuzzle(action){const p=puzzles.find(v=>!v.solved&&Math.abs(player.x+player.w/2-v.x)<62);if(!p||p.type!==action)return;p.solved=true;const soulReward=8+Math.floor(rand()*13),coinReward=12+Math.floor(rand()*19);awardSoul(soulReward);coins+=coinReward;bankCoins+=coinReward;coinsEl.textContent=coins;saveBankCoins();playCoinSound();}
 function shoot(){if(!running||!shootingUnlocked||attackCooldown>0)return;attackCooldown=18;projectiles.push({x:player.x+player.w/2+facing*20,y:player.y+player.h*.48,vx:facing*10,life:85});}
 function attack(){if(shootingUnlocked){shoot();return}solvePuzzle('ATTACK');
@@ -229,6 +250,7 @@ document.querySelector('#again').addEventListener('click',()=>{unlockAudio();sta
 document.querySelector('#music-toggle').addEventListener('click',()=>{musicEnabled=!musicEnabled;if(musicEnabled)startSoundtrack();else stopSoundtrack();updateMusicButton();});
 updateMusicButton();
 document.querySelector('#attack').addEventListener('pointerdown',e=>{e.preventDefault();unlockAudio();if(shootingUnlocked)shoot();else attack();});
+const interactButton=document.querySelector('#interact');if(interactButton)interactButton.addEventListener('pointerdown',e=>{e.preventDefault();interact();});
 const controls=document.querySelector('#controls');
 const pointerModes=new Map();
 function applyPointer(e){
@@ -250,5 +272,5 @@ controls.addEventListener('contextmenu',e=>e.preventDefault());
 function clearInputs(){pointerDirections.clear();pointerJumps.clear();pointerModes.clear();keyDirections.clear();keys.jump=false}
 addEventListener('blur',clearInputs);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInputs()});
-addEventListener('keydown',e=>{if(['ArrowLeft','a','ArrowRight','d',' ','ArrowUp','w','x','X'].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft'||e.key==='a'){if(!e.repeat)noteDirectionTap(-1);keyDirections.delete(e.key);keyDirections.set(e.key,-1)}if(e.key==='ArrowRight'||e.key==='d'){if(!e.repeat)noteDirectionTap(1);keyDirections.delete(e.key);keyDirections.set(e.key,1)}if(e.key===' '||e.key==='ArrowUp'||e.key==='w')keys.jump=true;if((e.key==='x'||e.key==='X')&&!e.repeat){unlockAudio();if(shootingUnlocked)shoot();else attack()}});
+addEventListener('keydown',e=>{if(['ArrowLeft','a','ArrowRight','d',' ','ArrowUp','w','x','X'].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft'||e.key==='a'){if(!e.repeat)noteDirectionTap(-1);keyDirections.delete(e.key);keyDirections.set(e.key,-1)}if(e.key==='ArrowRight'||e.key==='d'){if(!e.repeat)noteDirectionTap(1);keyDirections.delete(e.key);keyDirections.set(e.key,1)}if(e.key===' '||e.key==='ArrowUp'||e.key==='w')keys.jump=true;if((e.key==='x'||e.key==='X')&&!e.repeat){unlockAudio();if(shootingUnlocked)shoot();else attack()}if((e.key==='e'||e.key==='E')&&!e.repeat)interact()});
 addEventListener('keyup',e=>{keyDirections.delete(e.key);if(e.key===' '||e.key==='ArrowUp'||e.key==='w')keys.jump=false});
