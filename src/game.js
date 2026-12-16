@@ -103,20 +103,25 @@ const spriteFrames={idle:[],walk:[],run:[],jump:[],attack:[]};
 let heroLastActionAt=performance.now(),heroAttackUntil=0;
 function sliceHeroRow(sheet,rowTop,centers,count,type){
  if(!sheet.naturalWidth)return;
- const cellW=128,cellH=160,frames=[];
+ const attack=type==='attack',cellW=attack?164:128,cellH=attack?150:160,outW=attack?196:128,frames=[];
  centers.slice(0,count).forEach(cx=>{
-  const c=document.createElement('canvas');c.width=cellW;c.height=cellH;
-  const g=c.getContext('2d',{willReadFrequently:true});
-  g.drawImage(sheet,cx-cellW/2,rowTop,cellW,cellH,0,0,cellW,cellH);
-  const pixels=g.getImageData(0,0,cellW,cellH),p=pixels.data;
-  for(let i=0;i<p.length;i+=4){
-   if(p[i+3]===0)continue;
-   // Remove the flat grey sheet background without changing sprite proportions.
-   if(p[i]>145&&p[i]<180&&Math.abs(p[i]-p[i+1])<5&&Math.abs(p[i]-p[i+2])<5)p[i+3]=0;
+  const source=document.createElement('canvas');source.width=cellW;source.height=cellH;
+  const sg=source.getContext('2d',{willReadFrequently:true});
+  sg.drawImage(sheet,cx-cellW/2,rowTop,cellW,cellH,0,0,cellW,cellH);
+  const pixels=sg.getImageData(0,0,cellW,cellH),p=pixels.data;
+  let minX=cellW,minY=cellH,maxX=-1,maxY=-1;
+  for(let y=0;y<cellH;y++)for(let x=0;x<cellW;x++){
+   const i=(y*cellW+x)*4;
+   if(p[i+3]&&p[i]>145&&p[i]<180&&Math.abs(p[i]-p[i+1])<5&&Math.abs(p[i]-p[i+2])<5)p[i+3]=0;
+   if(p[i+3]>12){minX=Math.min(minX,x);minY=Math.min(minY,y);maxX=Math.max(maxX,x);maxY=Math.max(maxY,y);}
   }
-  g.putImageData(pixels,0,0);
-  // Keep every frame at its original scale and cell origin. Per-frame cropping
-  // and resizing made the character visibly pulse and shift between animation frames.
+  const c=document.createElement('canvas');c.width=outW;c.height=cellH;
+  if(maxX>=minX&&maxY>=minY){
+   const sw=maxX-minX+1,sh=maxY-minY+1,trim=document.createElement('canvas');trim.width=sw;trim.height=sh;
+   trim.getContext('2d').putImageData(new ImageData(p.slice((minY*cellW+minX)*4,(minY*cellW+minX)*4),sw,sh),0,0);
+   const tg=trim.getContext('2d'),crop=sg.getImageData(minX,minY,sw,sh);tg.putImageData(crop,0,0);
+   c.getContext('2d').drawImage(trim,Math.round((outW-sw)/2),cellH-sh);
+  }
   frames.push(c);
  });
  spriteFrames[type]=frames;
@@ -132,7 +137,7 @@ function prepareHeroSprites(){
   sliceHeroRow(move,770,eight,8,'jump');
  }
  if(combat.complete&&combat.naturalWidth){
-  sliceHeroRow(combat,42,[280,444,608,772,936,1100],6,'attack');
+  sliceHeroRow(combat,48,[280,444,608,772,936,1100],6,'attack');
  }
 }
 Object.values(heroSheets).forEach(img=>img.addEventListener('load',prepareHeroSprites));
@@ -154,7 +159,7 @@ function drawHero(){
  const speed=type==='idle'?10:type==='attack'?4:type==='jump'?6:type==='run'?5:7;
  const index=type==='idle'&&!idleReady?0:Math.floor(frame/speed)%active.length;
  const sprite=active[index],height=76,width=height*(sprite.width/sprite.height);
- const x=player.x-camera+(player.w-width)/2,y=player.y+player.h-height+2;
+ const x=player.x-camera+(player.w-width)/2,y=player.y+player.h-height;
  ctx.save();
  if(facing<0){ctx.translate(Math.round(x)+width,Math.round(y));ctx.scale(-1,1);ctx.drawImage(sprite,0,0,width,height);}
  else ctx.drawImage(sprite,Math.round(x),Math.round(y),width,height);
