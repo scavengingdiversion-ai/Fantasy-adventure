@@ -142,18 +142,36 @@ function drawHero(){
  else ctx.drawImage(sprite,Math.round(x),Math.round(y),width,height);
  ctx.restore();
 }
-function biomeAt(x){const phase=((Math.floor(x)%14000)+14000)%14000;return phase>=7000&&phase<12000?'night':'day';}
-function nightBlendAt(x){const phase=((x%14000)+14000)%14000;const smooth=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};if(phase<8000)return smooth((phase-6000)/2000);if(phase<11000)return 1;if(phase<13000)return 1-smooth((phase-11000)/2000);return 0;}
-function mixColour(a,b,t){const parse=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];const A=parse(a),B=parse(b);return 'rgb('+A.map((v,i)=>Math.round(v+(B[i]-v)*t)).join(',')+')';}
-function draw(){ctx.clearRect(0,0,W,H);const night=nightBlendAt(player.x);const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,mixColour('#75b6c4','#101b3d',night));sky.addColorStop(1,mixColour('#d4d69b','#35466d',night));ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
- // Distant sky details crossfade gradually, like the Chrome dinosaur game's day/night cycle.
- const dayAlpha=1-night,nightAlpha=night;
- if(nightAlpha>.01){ctx.globalAlpha=nightAlpha;ctx.fillStyle='#f1edc9';ctx.beginPath();ctx.arc(W-132,91,25,0,Math.PI*2);ctx.fill();ctx.fillStyle='#101b3d';ctx.beginPath();ctx.arc(W-121,82,23,0,Math.PI*2);ctx.fill();for(let i=0;i<65;i++){const sx=((i*137-camera*.11)%(W+40)+(W+40))%(W+40),sy=24+(i*53%220);ctx.globalAlpha=nightAlpha*(.45+(Math.sin(frame*.035+i)*.25));ctx.fillStyle='#fff5cf';ctx.fillRect(Math.round(sx),Math.round(sy),i%5===0?3:2,i%5===0?3:2);}ctx.globalAlpha=1;}
- if(dayAlpha>.01){ctx.globalAlpha=dayAlpha;ctx.fillStyle='#ffe7a0';ctx.fillRect(W-120,85,42,42);ctx.globalAlpha=1;}
- ctx.fillStyle=mixColour('#80a982','#26385c',night);ctx.beginPath();ctx.moveTo(0,350);for(let x=0;x<=W+80;x+=80)ctx.lineTo(x,300+Math.sin((x+camera*.15)/90)*34);ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
+const BIOMES=[
+ {name:'EMERALD PLAINS',skyTop:'#75b6c4',skyBottom:'#d4d69b',hill:'#80a982',ground:'#704a37',grass:'#5ca05b',detail:'#8c6144',kind:'forest'},
+ {name:'SUNSCORCHED DESERT',skyTop:'#e8a65e',skyBottom:'#f5d49a',hill:'#c58b52',ground:'#9b6338',grass:'#d5a34d',detail:'#e6bd75',kind:'desert'},
+ {name:'FROSTFALL TUNDRA',skyTop:'#789ebd',skyBottom:'#d8edf0',hill:'#9eb9c7',ground:'#526878',grass:'#c5e4e8',detail:'#819aa8',kind:'snow'},
+ {name:'WHISPERING WOODS',skyTop:'#527e69',skyBottom:'#b5c69a',hill:'#466d50',ground:'#493d32',grass:'#527c43',detail:'#786348',kind:'forest'},
+ {name:'VOLCANIC WASTES',skyTop:'#704b59',skyBottom:'#d18a62',hill:'#573e49',ground:'#382d35',grass:'#a64e36',detail:'#75463e',kind:'volcano'},
+ {name:'MISTY SWAMPLANDS',skyTop:'#526e70',skyBottom:'#a5b69a',hill:'#49665b',ground:'#3c4639',grass:'#66794a',detail:'#7b7950',kind:'swamp'},
+ {name:'CRYSTAL CAVERNS',skyTop:'#514f83',skyBottom:'#b3a6d8',hill:'#625d91',ground:'#393451',grass:'#7772b5',detail:'#a69be0',kind:'crystal'}
+];
+function biomeAt(x){return BIOMES[upgradeLevelAt(x)%BIOMES.length];}
+function drawBiomeBackdrop(b){
+ const farY=315;
+ ctx.fillStyle=b.hill;ctx.beginPath();ctx.moveTo(0,farY+45);
+ for(let x=0;x<=W+80;x+=80){const wx=x+camera*.15;const y=farY+Math.sin(wx/105)*24+Math.sin(wx/43)*8;ctx.lineTo(x,y);}
+ ctx.lineTo(W,H);ctx.lineTo(0,H);ctx.fill();
+ for(let i=-2;i<W/115+3;i++){
+  const sx=((i*115-camera*.22)%(W+180)+(W+180))%(W+180)-40;
+  const base=farY+42+Math.sin((sx+camera*.15)/105)*24;
+  if(b.kind==='forest'){ctx.fillStyle=b.detail;ctx.fillRect(Math.round(sx+17),Math.round(base-43),8,47);ctx.fillStyle=b.grass;for(let k=0;k<3;k++){ctx.beginPath();ctx.moveTo(sx+21,base-90+k*22);ctx.lineTo(sx-5,base-35+k*10);ctx.lineTo(sx+47,base-35+k*10);ctx.closePath();ctx.fill();}}
+  else if(b.kind==='desert'){ctx.fillStyle='#e9c17b';ctx.beginPath();ctx.ellipse(sx+30,base-8,62,17,0,Math.PI,Math.PI*2);ctx.fill();ctx.fillStyle='#b77a45';ctx.fillRect(Math.round(sx+25),Math.round(base-45),5,36);ctx.fillRect(Math.round(sx+14),Math.round(base-39),12,5);ctx.fillRect(Math.round(sx+25),Math.round(base-30),12,5);}
+  else if(b.kind==='snow'){ctx.fillStyle='#dcecf0';ctx.beginPath();ctx.moveTo(sx-5,base);ctx.lineTo(sx+34,base-85-(i%3)*12);ctx.lineTo(sx+76,base);ctx.closePath();ctx.fill();ctx.fillStyle='#718fa3';ctx.beginPath();ctx.moveTo(sx+20,base-31);ctx.lineTo(sx+34,base-85-(i%3)*12);ctx.lineTo(sx+48,base-30);ctx.closePath();ctx.fill();}
+  else if(b.kind==='volcano'){ctx.fillStyle='#43323a';ctx.beginPath();ctx.moveTo(sx-8,base);ctx.lineTo(sx+32,base-86);ctx.lineTo(sx+78,base);ctx.closePath();ctx.fill();ctx.fillStyle='#ed7950';ctx.fillRect(Math.round(sx+25),Math.round(base-83),14,5);ctx.fillStyle='#ffb15c';ctx.fillRect(Math.round(sx+29),Math.round(base-78),6,17);}
+  else if(b.kind==='swamp'){ctx.fillStyle='#39483b';ctx.fillRect(Math.round(sx+27),Math.round(base-60),7,61);ctx.fillStyle='#71835a';ctx.beginPath();ctx.ellipse(sx+30,base-61,32,14,-.2,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.ellipse(sx+9,base-48,20,9,.3,0,Math.PI*2);ctx.fill();}
+  else {ctx.fillStyle='#a79be5';ctx.beginPath();ctx.moveTo(sx+4,base);ctx.lineTo(sx+27,base-75);ctx.lineTo(sx+42,base);ctx.closePath();ctx.fill();ctx.fillStyle='#d6d0ff';ctx.fillRect(Math.round(sx+25),Math.round(base-72),4,51);}
+ }
+}
+function draw(){ctx.clearRect(0,0,W,H);const biome=biomeAt(player.x);const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,biome.skyTop);sky.addColorStop(1,biome.skyBottom);ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);drawBiomeBackdrop(biome);
  
  // ground and platforms
- platforms.forEach(p=>{const shade=nightBlendAt(p.x);rect(p.x,p.y,p.w,p.h,mixColour('#704a37','#302b49',shade));rect(p.x,p.y,p.w,9,mixColour('#5ca05b','#526b83',shade));for(let x=p.x;x<p.x+p.w;x+=26)rect(x,p.y+14,18,5,mixColour('#8c6144','#48405f',shade))});
+ platforms.forEach(p=>{const b=biomeAt(p.x);rect(p.x,p.y,p.w,p.h,b.ground);rect(p.x,p.y,p.w,9,b.grass);for(let x=p.x;x<p.x+p.w;x+=26)rect(x,p.y+14,18,5,b.detail)});
  // Small roadside houses with doors that can be opened by interacting nearby.
  houses.forEach(h=>{
   const hx=h.x-camera,hy=h.y-h.h;
@@ -185,7 +203,7 @@ function draw(){ctx.clearRect(0,0,W,H);const night=nightBlendAt(player.x);const 
  // giant slime boss
  if(boss&&!boss.defeated){const bx=boss.x-camera,by=boss.y+Math.sin(frame*.09)*4;ctx.fillStyle='#23543f';ctx.fillRect(Math.round(bx+8),Math.round(by+boss.h-13),boss.w-16,14);ctx.fillStyle='#287e58';ctx.beginPath();ctx.moveTo(bx,by+boss.h);ctx.quadraticCurveTo(bx-9,by+boss.h*.45,bx+25,by+18);ctx.quadraticCurveTo(bx+boss.w*.5,by-17,bx+boss.w-25,by+18);ctx.quadraticCurveTo(bx+boss.w+9,by+boss.h*.45,bx+boss.w,by+boss.h);ctx.closePath();ctx.fill();ctx.fillStyle='#69d58a';ctx.beginPath();ctx.ellipse(bx+boss.w*.48,by+31,boss.w*.31,15,-.08,0,Math.PI*2);ctx.fill();ctx.fillStyle='#163c36';ctx.fillRect(bx+31,by+48,9,15);ctx.fillRect(bx+boss.w-40,by+48,9,15);ctx.fillStyle='#fff';ctx.fillRect(bx+33,by+49,3,4);ctx.fillRect(bx+boss.w-38,by+49,3,4);ctx.fillStyle='#183d35';ctx.fillRect(bx+45,by+77,26,5);ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('GIANT SLIME',bx+boss.w/2,by-15);ctx.fillStyle='#301f2a';ctx.fillRect(bx+4,by-9,boss.w-8,7);ctx.fillStyle='#f06b70';ctx.fillRect(bx+4,by-9,(boss.w-8)*(boss.hp/boss.maxHp),7);}
  // endless-run distance marker
- ctx.fillStyle='#203b35aa';ctx.fillRect(W/2-74,12,148,25);ctx.fillStyle='#fff';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText(Math.floor(distance/10)+' m',W/2,30);
+ ctx.fillStyle='#203b35cc';ctx.fillRect(W/2-74,12,148,25);ctx.fillStyle='#fff';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText(Math.floor(distance/10)+' m',W/2,30);ctx.fillStyle='#203b35cc';ctx.fillRect(12,12,Math.min(230,biome.name.length*8+24),25);ctx.fillStyle='#fff';ctx.font='bold 11px system-ui';ctx.textAlign='left';ctx.fillText(biome.name,22,29);
  drawHero();
  // vignette / ground hint
  ctx.fillStyle='#203b3540';ctx.fillRect(0,H-5,W,5);
