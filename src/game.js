@@ -129,13 +129,61 @@ addEventListener('resize',resize);resize();
 function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x-camera),Math.round(y),w,h)}
 function bgRect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x-camera*.32),Math.round(y),w,h)}
 
+const heroSheets={movement:new Image(),combat:new Image()};
+heroSheets.movement.src=new URL('./assets/Dwarf-2D-Pixel-Art-Sprite-Pack2-1536x1024 (1).webp',import.meta.url).href;
+heroSheets.combat.src=new URL('./assets/Dwarf-2D-Pixel-Art-Sprite-Pack3-1536x1024.webp',import.meta.url).href;
+const spriteFrames={idle:[],walk:[],run:[],jump:[],attack:[]};
+let heroLastActionAt=performance.now(),heroAttackUntil=0;
+function sliceHeroRow(sheet,rowTop,centers,count,type){
+ if(!sheet.naturalWidth)return;
+ const cellW=128,cellH=160,frames=[];
+ centers.slice(0,count).forEach(cx=>{
+  const c=document.createElement('canvas');c.width=cellW;c.height=cellH;
+  const g=c.getContext('2d',{willReadFrequently:true});
+  g.drawImage(sheet,cx-cellW/2,rowTop,cellW,cellH,0,0,cellW,cellH);
+  const pixels=g.getImageData(0,0,cellW,cellH),p=pixels.data;
+  for(let i=0;i<p.length;i+=4){
+   if(p[i+3]===0)continue;
+   // Both uploaded sheets use a flat grey canvas background.
+   if(p[i]>145&&p[i]<180&&Math.abs(p[i]-p[i+1])<5&&Math.abs(p[i]-p[i+2])<5)p[i+3]=0;
+  }
+  g.putImageData(pixels,0,0);frames.push(c);
+ });
+ spriteFrames[type]=frames;
+}
+function prepareHeroSprites(){
+ const move=heroSheets.movement,combat=heroSheets.combat;
+ if(move.complete&&move.naturalWidth){
+  const six=[280,444,608,772,936,1100],eight=[280,444,608,772,936,1100,1264,1428];
+  sliceHeroRow(move,42,six,6,'idle');
+  sliceHeroRow(move,232,six,6,'idle2');
+  sliceHeroRow(move,420,eight,8,'walk');
+  sliceHeroRow(move,600,eight,8,'run');
+  sliceHeroRow(move,770,eight,8,'jump');
+ }
+ if(combat.complete&&combat.naturalWidth){
+  sliceHeroRow(combat,42,[280,444,608,772,936,1100],6,'attack');
+ }
+}
+Object.values(heroSheets).forEach(img=>img.addEventListener('load',prepareHeroSprites));
 function drawHero(){
  if(player.invuln>0&&frame%8<4)return;
- const airborne=!player.onGround,moving=Math.abs(player.vx)>.1;
- const type=airborne?'jump':moving?'walk':'idle',frames=spriteFrames[type];
- if(!frames.length)return;
- const index=type==='idle'?0:Math.floor(frame/(type==='walk'?7:5))%frames.length;
- const sprite=frames[index],height=62,width=height*(sprite.width/sprite.height);
+ const now=performance.now(),airborne=!player.onGround,moving=Math.abs(player.vx)>.1;
+ if(airborne||moving||now<heroAttackUntil)heroLastActionAt=now;
+ let type='idle';
+ if(airborne)type='jump';
+ else if(now<heroAttackUntil&&spriteFrames.attack.length)type='attack';
+ else if(moving)type=(Math.abs(player.vx)>5.5?'run':'walk');
+ const idleReady=now-heroLastActionAt>=1500;
+ const frames=type==='idle'&&!idleReady?[]:spriteFrames[type];
+ if(!frames.length){
+  // Hold the first idle pose during the 1.5-second idle delay.
+  if(type!=='idle'||!spriteFrames.idle.length)return;
+ }
+ const active=frames.length?frames:spriteFrames.idle;
+ const speed=type==='idle'?10:type==='attack'?4:type==='jump'?6:type==='run'?5:7;
+ const index=type==='idle'&&!idleReady?0:Math.floor(frame/speed)%active.length;
+ const sprite=active[index],height=76,width=height*(sprite.width/sprite.height);
  const x=player.x-camera+(player.w-width)/2,y=player.y+player.h-height+2;
  ctx.save();
  if(facing<0){ctx.translate(Math.round(x)+width,Math.round(y));ctx.scale(-1,1);ctx.drawImage(sprite,0,0,width,height);}
