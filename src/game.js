@@ -103,7 +103,7 @@ const spriteFrames={idle:[],walk:[],run:[],jump:[],attack:[]};
 let heroLastActionAt=performance.now(),heroAttackUntil=0;
 function sliceHeroRow(sheet,rowTop,centers,count,type){
  if(!sheet.naturalWidth)return;
- const attack=type==='attack',cellW=attack?164:128,cellH=attack?150:160,outW=attack?196:128,frames=[];
+ const attack=type==='attack',cellW=attack?148:128,cellH=attack?150:160,outW=attack?196:128,frames=[];
  centers.slice(0,count).forEach(cx=>{
   const source=document.createElement('canvas');source.width=cellW;source.height=cellH;
   const sg=source.getContext('2d',{willReadFrequently:true});
