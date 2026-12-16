@@ -45,40 +45,7 @@ function startSoundtrack(){
 function stopSoundtrack(){if(musicTimer){clearInterval(musicTimer);musicTimer=null;}}
 function updateMusicButton(){const label=musicEnabled?'MUSIC: ON':'MUSIC: OFF';['#music-toggle','#settings-music'].forEach(id=>{const b=document.querySelector(id);if(b)b.textContent=label;});}
 
-const characterSprites={
- idle:new Image(),walk:new Image(),jump:new Image()
-};
-characterSprites.idle.src=new URL('./assets/Idle-sprites.png',import.meta.url).href;
-characterSprites.walk.src=new URL('./assets/walk-sprites.png',import.meta.url).href;
-characterSprites.jump.src=new URL('./assets/jump-sprites.png',import.meta.url).href;
-const spriteFrames={idle:[],walk:[],jump:[]};
-function prepareSprite(type){
- const image=characterSprites[type];if(!image.naturalWidth)return;
- const c=document.createElement('canvas');c.width=image.naturalWidth;c.height=image.naturalHeight;
- const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(image,0,0);
- const data=g.getImageData(0,0,c.width,c.height).data;
- const bg=[data[0],data[1],data[2]],runs=[];let first=-1,last=-1,minY=c.height,maxY=-1;
- for(let x=0;x<c.width;x++){
-  let top=c.height,bottom=-1,count=0;
-  for(let y=0;y<c.height;y++){
-   const i=(y*c.width+x)*4,dr=data[i]-bg[0],dg=data[i+1]-bg[1],db=data[i+2]-bg[2];
-   if(Math.sqrt(dr*dr+dg*dg+db*db)>42&&data[i+3]>20){top=Math.min(top,y);bottom=Math.max(bottom,y);count++;}
-  }
-  if(count>1){if(first<0)first=x;last=x;minY=Math.min(minY,top);maxY=Math.max(maxY,bottom);}
-  else if(first>=0&&x-last>3){if(last-first>8&&maxY-minY>35)runs.push({x:first,y:minY,w:last-first+1,h:maxY-minY+1});first=-1;last=-1;minY=c.height;maxY=-1;}
- }
- if(first>=0&&last-first>8&&maxY-minY>35)runs.push({x:first,y:minY,w:last-first+1,h:maxY-minY+1});
- const count=type==='idle'?4:type==='walk'?5:8;
- const chosen=runs.filter(r=>r.w<115&&r.h>38).sort((a,b)=>a.x-b.x).slice(-count);
- spriteFrames[type]=chosen.map(r=>{
-  const out=document.createElement('canvas');out.width=r.w;out.height=r.h;
-  const og=out.getContext('2d');og.drawImage(image,r.x,r.y,r.w,r.h,0,0,r.w,r.h);
-  const pixels=og.getImageData(0,0,r.w,r.h),p=pixels.data;
-  for(let i=0;i<p.length;i+=4){const dr=p[i]-bg[0],dg=p[i+1]-bg[1],db=p[i+2]-bg[2];if(Math.sqrt(dr*dr+dg*dg+db*db)<42)p[i+3]=0;}
-  og.putImageData(pixels,0,0);return out;
- });
-}
-Object.keys(characterSprites).forEach(type=>{characterSprites[type].addEventListener('load',()=>prepareSprite(type));});
+
 ctx.imageSmoothingEnabled=false;
 const healthEl=document.querySelector('#health'),coinsEl=document.querySelector('#coins'),soulsEl=document.querySelector('#souls'),damageEl=document.querySelector('#damage');
 const overlay=document.querySelector('#overlay'),win=document.querySelector('#win');
