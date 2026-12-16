@@ -52,10 +52,13 @@ function prepareSprite(type){
 }
 Object.keys(characterSprites).forEach(type=>{characterSprites[type].addEventListener('load',()=>prepareSprite(type));});
 ctx.imageSmoothingEnabled=false;
-const healthEl=document.querySelector('#health'),coinsEl=document.querySelector('#coins');
+const healthEl=document.querySelector('#health'),coinsEl=document.querySelector('#coins'),soulsEl=document.querySelector('#souls'),damageEl=document.querySelector('#damage');
 const overlay=document.querySelector('#overlay'),win=document.querySelector('#win');
 let W=960,H=540,viewScale=1,dpr=1,running=false,coins=0,health=3,camera=0,frame=0,facing=1,distance=0,difficulty=0,nextSpawnX=0;
-const BEST_KEY='fantasy-adventure-best-distance';
+const BEST_KEY='fantasy-adventure-best-distance',SOULS_KEY='fantasy-adventure-souls';
+let souls=0,damage=1;try{souls=Math.max(0,Number(localStorage.getItem(SOULS_KEY))||0)}catch(_){}damage=1+Math.floor(souls/5);
+function saveSouls(){try{localStorage.setItem(SOULS_KEY,String(souls))}catch(_){}damage=1+Math.floor(souls/5);if(soulsEl)soulsEl.textContent=souls;if(damageEl)damageEl.textContent=damage;const a=document.querySelector('#menu-souls'),b=document.querySelector('#menu-damage');if(a)a.textContent=souls;if(b)b.textContent=damage;}
+function awardSoul(amount=1){souls+=amount;saveSouls();}
 let bestDistance=0;
 try{bestDistance=Number(localStorage.getItem(BEST_KEY))||0}catch(_){}
 function updateBestDisplay(){
@@ -63,7 +66,7 @@ function updateBestDisplay(){
  const a=document.querySelector('#best-score'),b=document.querySelector('#best-score-gameover');
  if(a)a.textContent=value;if(b)b.textContent=value;
 }
-updateBestDisplay();
+updateBestDisplay();saveSouls();
 const keys={left:false,right:false,jump:false};
 const pointerDirections=new Map(),pointerJumps=new Set(),keyDirections=new Map();
 function horizontalInput(){if(pointerDirections.size){const p=[...pointerDirections.values()];return p[p.length-1]}const k=[...keyDirections.values()];return k.length?k[k.length-1]:0}
@@ -75,8 +78,9 @@ const world={ground:455};
 const player={x:120,y:300,w:32,h:44,vx:0,vy:0,onGround:false,invuln:0,jumpsLeft:2};
 let platforms=[],pickups=[],slimes=[];let randomState=1;let boss=null,bossSpawned=false;const BOSS_TRIGGER_X=2700;
 function rand(){randomState=(randomState*1664525+1013904223)>>>0;return randomState/4294967296}
-function addPlatform(x,y,w){platforms.push({x,y,w,h:y>=450?90:18});if(rand()<.78)pickups.push({x:x+30+rand()*Math.max(0,w-60),y:y-35,taken:false});if(rand()<Math.min(.62,.18+difficulty*.025)){const sx=x+35+rand()*Math.max(0,w-95);slimes.push({x:sx,y:y-28,w:28,h:24,vx:(.8+rand()*.6)*(rand()<.5?-1:1),min:x+8,max:x+w-36,alive:true});}}
-function generateAhead(){while(nextSpawnX<player.x+W*2.2){if(!bossSpawned&&nextSpawnX>=BOSS_TRIGGER_X){const arenaX=nextSpawnX+125,arenaY=455,arenaW=660;platforms.push({x:arenaX,y:arenaY,w:arenaW,h:90,bossIsland:true});boss={x:arenaX+arenaW*.58,y:arenaY-112,baseY:arenaY-112,w:116,h:112,hp:10,maxHp:10,min:arenaX+35,max:arenaX+arenaW-151,vx:1.25,patrolDir:1,vy:0,mode:'patrol',attackTimer:240+Math.floor(rand()*240),aimTimer:0,targetX:arenaX+arenaW*.58,defeated:false};bossSpawned=true;nextSpawnX=arenaX+arenaW;continue;}const gap=75+rand()*Math.min(105,75+difficulty*2),x=nextSpawnX+gap,w=125+rand()*145,prevY=platforms.length?platforms[platforms.length-1].y:455,maxStep=Math.min(75,48+difficulty*.5),y=Math.max(300,Math.min(455,prevY+(rand()-.5)*maxStep*2));addPlatform(x,y,w);nextSpawnX=x+w;}}
+function mobMaxHealth(){return Math.max(1,Math.floor(1+distance/10000));}
+function addPlatform(x,y,w){platforms.push({x,y,w,h:y>=450?90:18});if(rand()<.78)pickups.push({x:x+30+rand()*Math.max(0,w-60),y:y-35,taken:false});if(rand()<Math.min(.62,.18+difficulty*.025)){const sx=x+35+rand()*Math.max(0,w-95);slimes.push({x:sx,y:y-28,w:28,h:24,hp:mobMaxHealth(),maxHp:mobMaxHealth(),vx:(.8+rand()*.6)*(rand()<.5?-1:1),min:x+8,max:x+w-36,alive:true});}}
+function generateAhead(){while(nextSpawnX<player.x+W*2.2){if(!bossSpawned&&nextSpawnX>=BOSS_TRIGGER_X){const arenaX=nextSpawnX+125,arenaY=455,arenaW=660;platforms.push({x:arenaX,y:arenaY,w:arenaW,h:90,bossIsland:true});boss={x:arenaX+arenaW*.58,y:arenaY-112,baseY:arenaY-112,w:116,h:112,hp:Math.max(10,Math.round(10*(1+distance/12000))),maxHp:Math.max(10,Math.round(10*(1+distance/12000))),min:arenaX+35,max:arenaX+arenaW-151,vx:1.25,patrolDir:1,vy:0,mode:'patrol',attackTimer:240+Math.floor(rand()*240),aimTimer:0,targetX:arenaX+arenaW*.58,defeated:false};bossSpawned=true;nextSpawnX=arenaX+arenaW;continue;}const gap=75+rand()*Math.min(105,75+difficulty*2),x=nextSpawnX+gap,w=125+rand()*145,prevY=platforms.length?platforms[platforms.length-1].y:455,maxStep=Math.min(75,48+difficulty*.5),y=Math.max(300,Math.min(455,prevY+(rand()-.5)*maxStep*2));addPlatform(x,y,w);nextSpawnX=x+w;}}
 function resetWorld(){platforms=[];pickups=[];slimes=[];boss=null;bossSpawned=false;randomState=(Date.now()^Math.floor(Math.random()*0xffffffff))>>>0;difficulty=0;distance=0;nextSpawnX=0;addPlatform(0,455,650);nextSpawnX=650;generateAhead();}
 function resize(){dpr=Math.min(devicePixelRatio||1,2);const viewportW=innerWidth,viewportH=innerHeight;viewScale=Math.min(viewportW/960,viewportH/540);W=viewportW/viewScale;H=viewportH/viewScale;canvas.width=Math.round(viewportW*dpr);canvas.height=Math.round(viewportH*dpr);canvas.style.width=viewportW+'px';canvas.style.height=viewportH+'px';ctx.setTransform(dpr*viewScale,0,0,dpr*viewScale,0,0);}
 addEventListener('resize',resize);resize();
@@ -106,7 +110,7 @@ function draw(){ctx.clearRect(0,0,W,H);const sky=ctx.createLinearGradient(0,0,0,
  // coins
  pickups.forEach(c=>{if(c.taken)return;let bob=Math.sin(frame*.12+c.x)*4;rect(c.x-5,c.y-8+bob,10,16,'#e5a92e');rect(c.x-2,c.y-5+bob,4,10,'#fff0a1')});
  // slimes
- slimes.forEach(s=>{if(!s.alive)return;rect(s.x,s.y+8,s.w,s.h-8,'#4b9b66');rect(s.x+4,s.y,s.w-8,12,'#68c47d');rect(s.x+7,s.y+8,4,5,'#142a35');rect(s.x+19,s.y+8,4,5,'#142a35')});
+ slimes.forEach(s=>{if(!s.alive)return;rect(s.x,s.y+8,s.w,s.h-8,'#4b9b66');rect(s.x+4,s.y,s.w-8,12,'#68c47d');if(s.maxHp>1){ctx.fillStyle='#263b32';ctx.fillRect(Math.round(s.x-camera),Math.round(s.y-7),s.w,3);ctx.fillStyle='#f06b70';ctx.fillRect(Math.round(s.x-camera),Math.round(s.y-7),s.w*s.hp/s.maxHp,3);}rect(s.x+7,s.y+8,4,5,'#142a35');rect(s.x+19,s.y+8,4,5,'#142a35')});
  // giant slime boss
  if(boss&&!boss.defeated){const bx=boss.x-camera,by=boss.y+Math.sin(frame*.09)*4;ctx.fillStyle='#23543f';ctx.fillRect(Math.round(bx+8),Math.round(by+boss.h-13),boss.w-16,14);ctx.fillStyle='#287e58';ctx.beginPath();ctx.moveTo(bx,by+boss.h);ctx.quadraticCurveTo(bx-9,by+boss.h*.45,bx+25,by+18);ctx.quadraticCurveTo(bx+boss.w*.5,by-17,bx+boss.w-25,by+18);ctx.quadraticCurveTo(bx+boss.w+9,by+boss.h*.45,bx+boss.w,by+boss.h);ctx.closePath();ctx.fill();ctx.fillStyle='#69d58a';ctx.beginPath();ctx.ellipse(bx+boss.w*.48,by+31,boss.w*.31,15,-.08,0,Math.PI*2);ctx.fill();ctx.fillStyle='#163c36';ctx.fillRect(bx+31,by+48,9,15);ctx.fillRect(bx+boss.w-40,by+48,9,15);ctx.fillStyle='#fff';ctx.fillRect(bx+33,by+49,3,4);ctx.fillRect(bx+boss.w-38,by+49,3,4);ctx.fillStyle='#183d35';ctx.fillRect(bx+45,by+77,26,5);ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('GIANT SLIME',bx+boss.w/2,by-15);ctx.fillStyle='#301f2a';ctx.fillRect(bx+4,by-9,boss.w-8,7);ctx.fillStyle='#f06b70';ctx.fillRect(bx+4,by-9,(boss.w-8)*(boss.hp/boss.maxHp),7);}
  // endless-run distance marker
@@ -121,7 +125,7 @@ function update(){if(!running)return;frame++;if(attackCooldown>0)attackCooldown-
  platforms.forEach(p=>{if(player.x+player.w>p.x&&player.x<p.x+p.w&&oldY+player.h<=p.y&&player.y+player.h>=p.y&&player.vy>=0){player.y=p.y-player.h;player.vy=0;player.onGround=true;player.jumpsLeft=2}});
  if(player.y>H+80){hurt();player.y=300;player.x=Math.max(camera+30,player.x-150);player.vy=0}
  pickups.forEach(c=>{if(!c.taken&&Math.abs((player.x+14)-c.x)<20&&Math.abs((player.y+18)-c.y)<24){c.taken=true;coins++;coinsEl.textContent=coins;playCoinSound()}});
- slimes.forEach(s=>{if(!s.alive)return;s.x+=s.vx;if(s.x<s.min||s.x>s.max)s.vx*=-1;if(collide(player,s)){if(player.vy>0&&oldY+player.h<=s.y+10){s.alive=false;player.vy=-4.5;player.onGround=false;player.jumpsLeft=2;playSlimeSound();}else if(player.invuln<=0)hurt();}});
+ slimes.forEach(s=>{if(!s.alive)return;s.x+=s.vx;if(s.x<s.min||s.x>s.max)s.vx*=-1;if(collide(player,s)){if(player.vy>0&&oldY+player.h<=s.y+10){s.hp-=damage;if(s.hp<=0){s.alive=false;awardSoul();playSlimeSound();}player.vy=-4.5;player.onGround=false;player.jumpsLeft=2;}else if(player.invuln<=0)hurt();}});
  if(player.invuln>0)player.invuln--;camera=Math.max(0,player.x-W*.36);const cutoff=camera-260;platforms=platforms.filter(p=>p.x+p.w>cutoff);pickups=pickups.filter(c=>c.x>cutoff&&!c.taken);slimes=slimes.filter(s=>s.x+s.w>cutoff&&s.alive);
  if(boss&&!boss.defeated){if(boss.mode==='patrol'){boss.x+=boss.vx*boss.patrolDir;if(boss.x<=boss.min){boss.x=boss.min;boss.patrolDir=1;}else if(boss.x>=boss.max){boss.x=boss.max;boss.patrolDir=-1;}boss.attackTimer--;if(boss.attackTimer<=0){boss.mode='aim';boss.aimTimer=65;boss.targetX=Math.max(boss.min,Math.min(boss.max,player.x+player.w/2-boss.w/2));boss.patrolDir=boss.targetX>=boss.x?1:-1;}}else if(boss.mode==='aim'){boss.aimTimer--;if(boss.aimTimer<=0){boss.mode='leap';boss.vy=-11.5;boss.vx=Math.max(-7.2,Math.min(7.2,(boss.targetX-boss.x)/28));}}else if(boss.mode==='leap'){boss.x+=boss.vx;boss.vx*=.992;boss.vy+=.43;boss.y+=boss.vy;if(boss.y>=boss.baseY){boss.y=boss.baseY;boss.vy=0;boss.vx=1.25;boss.mode='patrol';boss.attackTimer=240+Math.floor(rand()*240);}}if(collide(player,boss)&&player.invuln<=0)hurt();}
 }
@@ -130,12 +134,12 @@ function attack(){
  if(!running||attackCooldown>0)return;
  attackCooldown=14;
  let killed=false;
- if(boss&&!boss.defeated){const dx=(boss.x+boss.w/2)-(player.x+player.w/2),verticalOverlap=player.y+player.h>boss.y-12&&player.y<boss.y+boss.h+12;if(Math.abs(dx)<=118&&dx*facing>=-18&&verticalOverlap){boss.hp--;killed=true;if(boss.hp<=0){boss.defeated=true;playSlimeSound();}}}
+ if(boss&&!boss.defeated){const dx=(boss.x+boss.w/2)-(player.x+player.w/2),verticalOverlap=player.y+player.h>boss.y-12&&player.y<boss.y+boss.h+12;if(Math.abs(dx)<=118&&dx*facing>=-18&&verticalOverlap){boss.hp-=damage;killed=true;if(boss.hp<=0){boss.defeated=true;awardSoul(10);playSlimeSound();}}}
  slimes.forEach(s=>{
   if(!s.alive)return;
   const dx=(s.x+s.w/2)-(player.x+player.w/2);
   const verticalOverlap=player.y+player.h>s.y-10&&player.y<s.y+s.h+10;
-  if(Math.abs(dx)<=82&&dx*facing>=-12&&verticalOverlap){s.alive=false;killed=true;}
+  if(Math.abs(dx)<=82&&dx*facing>=-12&&verticalOverlap){s.hp-=damage;killed=true;if(s.hp<=0){s.alive=false;awardSoul();}}
  });
  if(killed)playSlimeSound();
 }
