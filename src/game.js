@@ -84,7 +84,7 @@ const world={ground:455};
 const player={x:120,y:300,w:32,h:44,vx:0,vy:0,onGround:false,invuln:0,jumpsLeft:2};
 let platforms=[],pickups=[],slimes=[];let randomState=1;let boss=null,nextBossCheckX=2200;
 function rand(){randomState=(randomState*1664525+1013904223)>>>0;return randomState/4294967296}
-const UPGRADE_DISTANCE=900;
+const UPGRADE_DISTANCE=2500; // Shared threshold for slime evolution, checkpoints, and boss scaling.
 function upgradeLevelAt(x){return Math.floor(Math.max(0,x)/UPGRADE_DISTANCE);}\nfunction mobMaxHealth(level){return Math.max(1,1+level);}
 function slimeColour(level){return rainbow[Math.max(0,level-1)%rainbow.length];}
 function addPlatform(x,y,w){platforms.push({x,y,w,h:y>=450?90:18});if(rand()<.78)pickups.push({x:x+30+rand()*Math.max(0,w-60),y:y-35,taken:false});if(rand()<Math.min(.62,.18+difficulty*.025)){const sx=x+35+rand()*Math.max(0,w-95),level=upgradeLevelAt(sx),hp=mobMaxHealth(level);slimes.push({x:sx,y:y-28,w:28,h:24,level,hp,maxHp:hp,vx:(.8+rand()*.6)*(rand()<.5?-1:1),min:x+8,max:x+w-36,alive:true});}}
