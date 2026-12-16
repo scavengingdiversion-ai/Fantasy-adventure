@@ -55,13 +55,22 @@ ctx.imageSmoothingEnabled=false;
 const healthEl=document.querySelector('#health'),coinsEl=document.querySelector('#coins');
 const overlay=document.querySelector('#overlay'),win=document.querySelector('#win');
 let W=960,H=540,viewScale=1,dpr=1,running=false,coins=0,health=3,camera=0,frame=0,facing=1,distance=0,difficulty=0,nextSpawnX=0;
+const BEST_KEY='fantasy-adventure-best-distance';
+let bestDistance=0;
+try{bestDistance=Number(localStorage.getItem(BEST_KEY))||0}catch(_){}
+function updateBestDisplay(){
+ const value=Math.floor(bestDistance/10)+' m';
+ const a=document.querySelector('#best-score'),b=document.querySelector('#best-score-gameover');
+ if(a)a.textContent=value;if(b)b.textContent=value;
+}
+updateBestDisplay();
 const keys={left:false,right:false,jump:false};
 const pointerDirections=new Map(),pointerJumps=new Set(),keyDirections=new Map();
 function horizontalInput(){if(pointerDirections.size){const p=[...pointerDirections.values()];return p[p.length-1]}const k=[...keyDirections.values()];return k.length?k[k.length-1]:0}
 let jumpWasDown=false;
-let lastDirectionTap=0,lastTappedDirection=0,sprintTimer=0,sprintDirection=0;
+let lastDirectionTap=0,lastTappedDirection=0,sprintDirection=0;
 const DOUBLE_TAP_MS=300,SPRINT_FRAMES=48;
-function noteDirectionTap(dir){if(!dir)return;const now=performance.now();if(dir===lastTappedDirection&&now-lastDirectionTap<=DOUBLE_TAP_MS){sprintDirection=dir;sprintTimer=SPRINT_FRAMES;lastDirectionTap=0;lastTappedDirection=0;}else{lastTappedDirection=dir;lastDirectionTap=now;}}
+function noteDirectionTap(dir){if(!dir)return;const now=performance.now();if(dir===lastTappedDirection&&now-lastDirectionTap<=DOUBLE_TAP_MS){sprintDirection=dir;lastDirectionTap=0;lastTappedDirection=0;}else{lastTappedDirection=dir;lastDirectionTap=now;}}
 const world={ground:455};
 const player={x:120,y:300,w:32,h:44,vx:0,vy:0,onGround:false,invuln:0,jumpsLeft:2};
 let platforms=[],pickups=[],slimes=[];let randomState=1;
@@ -105,8 +114,8 @@ function draw(){ctx.clearRect(0,0,W,H);const sky=ctx.createLinearGradient(0,0,0,
  ctx.fillStyle='#203b3540';ctx.fillRect(0,H-5,W,5);
 }
 function collide(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
-function reset(){player.x=120;player.y=300;player.vx=0;player.vy=0;player.invuln=0;player.jumpsLeft=2;jumpWasDown=false;sprintTimer=0;sprintDirection=0;lastTappedDirection=0;lastDirectionTap=0;camera=0;facing=1;coins=0;health=3;resetWorld();healthEl.textContent=health;coinsEl.textContent=coins}
-function update(){if(!running)return;frame++;if(attackCooldown>0)attackCooldown--;const direction=horizontalInput();if(sprintTimer>0)sprintTimer--;player.vx=direction*(sprintTimer>0&&direction===sprintDirection?7.2:4.4);if(player.vx<-.1)facing=-1;else if(player.vx>.1)facing=1;player.x=Math.max(0,player.x+player.vx);distance=Math.max(distance,player.x);difficulty=Math.floor(distance/1800);generateAhead();if(keys.jump&&!jumpWasDown&&player.jumpsLeft>0){player.vy=-Math.sqrt(2*.48*player.h);player.onGround=false;player.jumpsLeft--}jumpWasDown=keys.jump;player.vy=Math.min(12,player.vy+.48);let oldY=player.y;player.y+=player.vy;player.onGround=false;
+function reset(){player.x=120;player.y=300;player.vx=0;player.vy=0;player.invuln=0;player.jumpsLeft=2;jumpWasDown=false;sprintDirection=0;lastTappedDirection=0;lastDirectionTap=0;camera=0;facing=1;coins=0;health=3;resetWorld();healthEl.textContent=health;coinsEl.textContent=coins}
+function update(){if(!running)return;frame++;if(attackCooldown>0)attackCooldown--;const direction=horizontalInput();if(direction!==sprintDirection)sprintDirection=0;player.vx=direction*(sprintDirection!==0&&direction===sprintDirection?7.2:4.4);if(player.vx<-.1)facing=-1;else if(player.vx>.1)facing=1;player.x=Math.max(0,player.x+player.vx);distance=Math.max(distance,player.x);difficulty=Math.floor(distance/1800);generateAhead();if(keys.jump&&!jumpWasDown&&player.jumpsLeft>0){player.vy=-Math.sqrt(2*.48*player.h);player.onGround=false;player.jumpsLeft--}jumpWasDown=keys.jump;player.vy=Math.min(12,player.vy+.48);let oldY=player.y;player.y+=player.vy;player.onGround=false;
  platforms.forEach(p=>{if(player.x+player.w>p.x&&player.x<p.x+p.w&&oldY+player.h<=p.y&&player.y+player.h>=p.y&&player.vy>=0){player.y=p.y-player.h;player.vy=0;player.onGround=true;player.jumpsLeft=2}});
  if(player.y>H+80){hurt();player.y=300;player.x=Math.max(camera+30,player.x-150);player.vy=0}
  pickups.forEach(c=>{if(!c.taken&&Math.abs((player.x+14)-c.x)<20&&Math.abs((player.y+18)-c.y)<24){c.taken=true;coins++;coinsEl.textContent=coins;playCoinSound()}});
@@ -126,7 +135,17 @@ function attack(){
  });
  if(killed)playSlimeSound();
 }
-function hurt(){health--;healthEl.textContent=health;player.invuln=75;player.vy=-6;if(health<=0){running=false;overlay.classList.remove('hidden');overlay.querySelector('h1').innerHTML='RUN<br><em>OVER</em>';overlay.querySelector('p').textContent='Distance: '+Math.floor(distance/10)+' m · Coins: '+coins;document.querySelector('#start').textContent='RUN AGAIN';}}
+function hurt(){health--;healthEl.textContent=health;player.invuln=75;player.vy=-6;if(health<=0){
+ running=false;
+ if(distance>bestDistance){bestDistance=distance;try{localStorage.setItem(BEST_KEY,String(bestDistance))}catch(_){}}
+ updateBestDisplay();
+ win.classList.add('hidden');
+ overlay.classList.remove('hidden');
+ overlay.querySelector('.eyebrow').textContent='RUN COMPLETE';
+ overlay.querySelector('h1').innerHTML='RUN<br><em>OVER</em>';
+ overlay.querySelector('p').textContent='Distance: '+Math.floor(distance/10)+' m · Coins: '+coins;
+ document.querySelector('#start').textContent='RUN AGAIN';
+}}
 let lastTime=0,accumulator=0;function loop(time=0){const elapsed=Math.min(50,time-lastTime||1000/60);lastTime=time;accumulator+=elapsed;while(accumulator>=1000/60){update();accumulator-=1000/60}draw();requestAnimationFrame(loop)}loop();
 document.querySelector('#start').addEventListener('click',()=>{unlockAudio();reset();overlay.classList.add('hidden');win.classList.add('hidden');running=true});
 document.querySelector('#again').addEventListener('click',()=>{unlockAudio();reset();win.classList.add('hidden');running=true});
