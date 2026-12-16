@@ -155,6 +155,7 @@ function hurt(){health--;healthEl.textContent=health;player.invuln=75;player.vy=
  document.querySelector('#start').textContent='RUN AGAIN';
 }}
 let lastTime=0,accumulator=0;function loop(time=0){const elapsed=Math.min(50,time-lastTime||1000/60);lastTime=time;accumulator+=elapsed;while(accumulator>=1000/60){update();accumulator-=1000/60}draw();requestAnimationFrame(loop)}loop();
+document.querySelector('#rebirth').addEventListener('click',()=>{if(!confirm('Rebirth will erase all souls and permanent damage. Continue?'))return;souls=0;saveSouls();});
 document.querySelector('#start').addEventListener('click',()=>{unlockAudio();reset();overlay.classList.add('hidden');win.classList.add('hidden');running=true});
 document.querySelector('#again').addEventListener('click',()=>{unlockAudio();reset();win.classList.add('hidden');running=true});
 document.querySelector('#attack').addEventListener('pointerdown',e=>{e.preventDefault();unlockAudio();attack();});
