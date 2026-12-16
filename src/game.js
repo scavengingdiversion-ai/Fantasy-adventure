@@ -17,6 +17,13 @@ function playSlimeSound(){
  const length=Math.floor(ac.sampleRate*.11),buffer=ac.createBuffer(1,length,ac.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<length;i++)data[i]=(Math.random()*2-1)*(1-i/length);
  const noise=ac.createBufferSource(),filter=ac.createBiquadFilter(),ng=ac.createGain();noise.buffer=buffer;filter.type='lowpass';filter.frequency.value=420;ng.gain.setValueAtTime(.0001,now);ng.gain.exponentialRampToValueAtTime(.12,now+.012);ng.gain.exponentialRampToValueAtTime(.0001,now+.12);noise.connect(filter);filter.connect(ng);ng.connect(ac.destination);noise.start(now);noise.stop(now+.13);
 }
+function playSlimeDeathSound(){
+ const ac=unlockAudio();if(!ac)return;const now=ac.currentTime;
+ // A short, wet cartoon splat: falling pitch plus a soft filtered noise pop.
+ const osc=ac.createOscillator(),og=ac.createGain();osc.type='sine';osc.frequency.setValueAtTime(260,now);osc.frequency.exponentialRampToValueAtTime(48,now+.16);og.gain.setValueAtTime(.0001,now);og.gain.exponentialRampToValueAtTime(.28,now+.009);og.gain.exponentialRampToValueAtTime(.0001,now+.19);osc.connect(og);og.connect(ac.destination);osc.start(now);osc.stop(now+.2);
+ const length=Math.floor(ac.sampleRate*.09),buffer=ac.createBuffer(1,length,ac.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<length;i++){const t=i/length;data[i]=(Math.random()*2-1)*Math.pow(1-t,2);}
+ const noise=ac.createBufferSource(),filter=ac.createBiquadFilter(),ng=ac.createGain();noise.buffer=buffer;filter.type='lowpass';filter.frequency.setValueAtTime(950,now);filter.frequency.exponentialRampToValueAtTime(180,now+.09);ng.gain.setValueAtTime(.0001,now);ng.gain.exponentialRampToValueAtTime(.2,now+.006);ng.gain.exponentialRampToValueAtTime(.0001,now+.1);noise.connect(filter);filter.connect(ng);ng.connect(ac.destination);noise.start(now);noise.stop(now+.11);
+}
 const characterSprites={
  idle:new Image(),walk:new Image(),jump:new Image()
 };
@@ -141,8 +148,8 @@ function update(){if(!running)return;frame++;if(attackCooldown>0)attackCooldown-
  platforms.forEach(p=>{if(player.x+player.w>p.x&&player.x<p.x+p.w&&oldY+player.h<=p.y&&player.y+player.h>=p.y&&player.vy>=0){player.y=p.y-player.h;player.vy=0;player.onGround=true;player.jumpsLeft=airJump?3:2}});
  if(player.y>H+80){hurt();player.y=300;player.x=Math.max(camera+30,player.x-150);player.vy=0}
  pickups.forEach(c=>{if(!c.taken&&Math.abs((player.x+14)-c.x)<20&&Math.abs((player.y+18)-c.y)<24){c.taken=true;coins++;bankCoins++;coinsEl.textContent=coins;saveBankCoins();playCoinSound()}});
- slimes.forEach(s=>{if(!s.alive)return;s.x+=s.vx;if(s.x<s.min||s.x>s.max)s.vx*=-1;if(collide(player,s)){if(player.vy>0&&oldY+player.h<=s.y+10){s.hp-=damage;if(s.hp<=0){s.alive=false;awardSoul();playSlimeSound();}player.vy=-4.5;player.onGround=false;player.jumpsLeft=airJump?3:2;}else if(player.invuln<=0)hurt();}});
- projectiles.forEach(p=>{p.x+=p.vx;p.life--;slimes.forEach(s=>{if(s.alive&&p.x>=s.x&&p.x<=s.x+s.w&&p.y>=s.y&&p.y<=s.y+s.h){s.hp-=damage;p.life=0;if(s.hp<=0){s.alive=false;awardSoul();playSlimeSound();}}});if(boss&&!boss.defeated&&p.x>=boss.x&&p.x<=boss.x+boss.w&&p.y>=boss.y&&p.y<=boss.y+boss.h){boss.hp-=damage;p.life=0;if(boss.hp<=0){boss.defeated=true;awardSoul(10);playSlimeSound();}}});projectiles=projectiles.filter(p=>p.life>0&&p.x>camera-80&&p.x<camera+W+80);if(player.invuln>0)player.invuln--;camera=Math.max(0,player.x-W*.36);const cutoff=camera-260;platforms=platforms.filter(p=>p.x+p.w>cutoff);pickups=pickups.filter(c=>c.x>cutoff&&!c.taken);slimes=slimes.filter(s=>s.x+s.w>cutoff&&s.alive);
+ slimes.forEach(s=>{if(!s.alive)return;s.x+=s.vx;if(s.x<s.min||s.x>s.max)s.vx*=-1;if(collide(player,s)){if(player.vy>0&&oldY+player.h<=s.y+10){s.hp-=damage;if(s.hp<=0){s.alive=false;awardSoul();playSlimeDeathSound();}player.vy=-4.5;player.onGround=false;player.jumpsLeft=airJump?3:2;}else if(player.invuln<=0)hurt();}});
+ projectiles.forEach(p=>{p.x+=p.vx;p.life--;slimes.forEach(s=>{if(s.alive&&p.x>=s.x&&p.x<=s.x+s.w&&p.y>=s.y&&p.y<=s.y+s.h){s.hp-=damage;p.life=0;if(s.hp<=0){s.alive=false;awardSoul();playSlimeDeathSound();}}});if(boss&&!boss.defeated&&p.x>=boss.x&&p.x<=boss.x+boss.w&&p.y>=boss.y&&p.y<=boss.y+boss.h){boss.hp-=damage;p.life=0;if(boss.hp<=0){boss.defeated=true;awardSoul(10);playSlimeDeathSound();}}});projectiles=projectiles.filter(p=>p.life>0&&p.x>camera-80&&p.x<camera+W+80);if(player.invuln>0)player.invuln--;camera=Math.max(0,player.x-W*.36);const cutoff=camera-260;platforms=platforms.filter(p=>p.x+p.w>cutoff);pickups=pickups.filter(c=>c.x>cutoff&&!c.taken);slimes=slimes.filter(s=>s.x+s.w>cutoff&&s.alive);
  if(boss&&!boss.defeated){if(boss.mode==='patrol'){boss.x+=boss.vx*boss.patrolDir;if(boss.x<=boss.min){boss.x=boss.min;boss.patrolDir=1;}else if(boss.x>=boss.max){boss.x=boss.max;boss.patrolDir=-1;}boss.attackTimer--;if(boss.attackTimer<=0){boss.mode='aim';boss.aimTimer=65;boss.targetX=Math.max(boss.min,Math.min(boss.max,player.x+player.w/2-boss.w/2));boss.patrolDir=boss.targetX>=boss.x?1:-1;}}else if(boss.mode==='aim'){boss.aimTimer--;if(boss.aimTimer<=0){boss.mode='leap';boss.vy=-11.5;boss.vx=Math.max(-7.2,Math.min(7.2,(boss.targetX-boss.x)/28));}}else if(boss.mode==='leap'){boss.x+=boss.vx;boss.vx*=.992;boss.vy+=.43;boss.y+=boss.vy;if(boss.y>=boss.baseY){boss.y=boss.baseY;boss.vy=0;boss.vx=1.25;boss.mode='patrol';boss.attackTimer=240+Math.floor(rand()*240);}}if(collide(player,boss)&&player.invuln<=0)hurt();}
 }
 let attackCooldown=0,projectiles=[];
@@ -151,12 +158,12 @@ function attack(){if(shootingUnlocked){shoot();return}
  if(!running||attackCooldown>0)return;
  attackCooldown=14;
  let killed=false;
- if(boss&&!boss.defeated){const dx=(boss.x+boss.w/2)-(player.x+player.w/2),verticalOverlap=player.y+player.h>boss.y-12&&player.y<boss.y+boss.h+12;if(Math.abs(dx)<=118&&dx*facing>=-18&&verticalOverlap){boss.hp-=damage;killed=true;if(boss.hp<=0){boss.defeated=true;awardSoul(10);playSlimeSound();}}}
+ if(boss&&!boss.defeated){const dx=(boss.x+boss.w/2)-(player.x+player.w/2),verticalOverlap=player.y+player.h>boss.y-12&&player.y<boss.y+boss.h+12;if(Math.abs(dx)<=118&&dx*facing>=-18&&verticalOverlap){boss.hp-=damage;killed=true;if(boss.hp<=0){boss.defeated=true;awardSoul(10);playSlimeDeathSound();}}}
  slimes.forEach(s=>{
   if(!s.alive)return;
   const dx=(s.x+s.w/2)-(player.x+player.w/2);
   const verticalOverlap=player.y+player.h>s.y-10&&player.y<s.y+s.h+10;
-  if(Math.abs(dx)<=82&&dx*facing>=-12&&verticalOverlap){s.hp-=damage;killed=true;if(s.hp<=0){s.alive=false;awardSoul();}}
+  if(Math.abs(dx)<=82&&dx*facing>=-12&&verticalOverlap){s.hp-=damage;killed=true;if(s.hp<=0){s.alive=false;awardSoul();playSlimeDeathSound();}}
  });
  if(killed)playSlimeSound();
 }
