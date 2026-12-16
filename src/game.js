@@ -41,7 +41,7 @@ function startSoundtrack(){
  },190);
 }
 function stopSoundtrack(){if(musicTimer){clearInterval(musicTimer);musicTimer=null;}}
-function updateMusicButton(){const b=document.querySelector('#music-toggle');if(b)b.textContent=musicEnabled?'MUSIC: ON':'MUSIC: OFF';}
+function updateMusicButton(){const label=musicEnabled?'MUSIC: ON':'MUSIC: OFF';['#music-toggle','#settings-music'].forEach(id=>{const b=document.querySelector(id);if(b)b.textContent=label;});}
 
 const characterSprites={
  idle:new Image(),walk:new Image(),jump:new Image()
@@ -201,6 +201,9 @@ let lastTime=0,accumulator=0;function loop(time=0){const elapsed=Math.min(50,tim
 document.querySelector('#rebirth').addEventListener('click',()=>{if(souls<100){alert('You need 100 souls to rebirth.');return;}souls=0;checkpoint=0;rebirths++;saveSouls();saveProgress();updateShop();});
 document.querySelector('#shop-open').addEventListener('click',()=>{updateShop();document.querySelector('#shop').classList.remove('hidden');});
 document.querySelector('#shop-close').addEventListener('click',()=>document.querySelector('#shop').classList.add('hidden'));
+document.querySelector('#settings-open').addEventListener('click',()=>{updateMusicButton();document.querySelector('#settings').classList.remove('hidden');});
+document.querySelector('#settings-close').addEventListener('click',()=>document.querySelector('#settings').classList.add('hidden'));
+document.querySelector('#settings-music').addEventListener('click',()=>{musicEnabled=!musicEnabled;if(musicEnabled)startSoundtrack();else stopSoundtrack();updateMusicButton();});
 document.querySelector('#buy-heart').addEventListener('click',()=>buyShop('heart'));
 document.querySelector('#buy-air').addEventListener('click',()=>buyShop('air'));
 document.querySelector('#buy-shoot').addEventListener('click',()=>buyShop('shoot'));
