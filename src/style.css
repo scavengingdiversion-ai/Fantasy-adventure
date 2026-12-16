@@ -25,3 +25,5 @@
 @media(max-height:380px){#overlay .eyebrow,#overlay small{display:none}#overlay h1{font-size:34px}#overlay .character-select{max-width:270px}.character-slot{min-height:50px}.character-avatar{width:32px;height:32px}}
 
 #rebirth{margin-top:8px;padding:9px 20px;border:2px solid #b9c8d8;background:#263b52;color:#f5cf78;font-size:12px;font-weight:1000;letter-spacing:1.5px;box-shadow:3px 3px #17243a}#rebirth:active{transform:translate(2px,2px)}.soul-record{border-color:#9b82c8}.stats span:nth-child(3){color:#c9a7ff}.stats span:nth-child(4){color:#ffe7a0}
+
+.shop-open,.shop-buy,.shop-close{margin:6px 0;padding:10px 20px;border:2px solid #f5cf78;background:#263b52;color:#f5cf78;font-weight:1000;letter-spacing:1px;box-shadow:3px 3px #17243a}.shop-buy{width:min(100%,390px);padding:13px 16px;background:#304e68;color:#fff}.shop-buy:disabled{opacity:.42}.shop-close{background:#9b563f;color:#fff}.shop-balances{padding:10px 14px;background:#172b43;border:1px solid #9b82c8;color:#e3d6ff;font-size:13px}.shop-panel h1{font-size:clamp(44px,8vw,76px);margin:8px 0}.shop-panel p{margin:8px 0}.shop-panel{gap:4px}
