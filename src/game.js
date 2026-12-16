@@ -59,6 +59,9 @@ const keys={left:false,right:false,jump:false};
 const pointerDirections=new Map(),pointerJumps=new Set(),keyDirections=new Map();
 function horizontalInput(){if(pointerDirections.size){const p=[...pointerDirections.values()];return p[p.length-1]}const k=[...keyDirections.values()];return k.length?k[k.length-1]:0}
 let jumpWasDown=false;
+let lastDirectionTap=0,lastTappedDirection=0,sprintTimer=0,sprintDirection=0;
+const DOUBLE_TAP_MS=300,SPRINT_FRAMES=48;
+function noteDirectionTap(dir){if(!dir)return;const now=performance.now();if(dir===lastTappedDirection&&now-lastDirectionTap<=DOUBLE_TAP_MS){sprintDirection=dir;sprintTimer=SPRINT_FRAMES;lastDirectionTap=0;lastTappedDirection=0;}else{lastTappedDirection=dir;lastDirectionTap=now;}}
 const world={ground:455};
 const player={x:120,y:300,w:32,h:44,vx:0,vy:0,onGround:false,invuln:0,jumpsLeft:2};
 let platforms=[],pickups=[],slimes=[];let randomState=1;
@@ -102,12 +105,12 @@ function draw(){ctx.clearRect(0,0,W,H);const sky=ctx.createLinearGradient(0,0,0,
  ctx.fillStyle='#203b3540';ctx.fillRect(0,H-5,W,5);
 }
 function collide(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
-function reset(){player.x=120;player.y=300;player.vx=0;player.vy=0;player.invuln=0;player.jumpsLeft=2;jumpWasDown=false;camera=0;facing=1;coins=0;health=3;resetWorld();healthEl.textContent=health;coinsEl.textContent=coins}
-function update(){if(!running)return;frame++;player.vx=horizontalInput()*4.4;if(player.vx<-.1)facing=-1;else if(player.vx>.1)facing=1;player.x=Math.max(0,player.x+player.vx);distance=Math.max(distance,player.x);difficulty=Math.floor(distance/1800);generateAhead();if(keys.jump&&!jumpWasDown&&player.jumpsLeft>0){player.vy=player.jumpsLeft===2?-10.8:-9.2;player.onGround=false;player.jumpsLeft--}jumpWasDown=keys.jump;player.vy=Math.min(12,player.vy+.48);let oldY=player.y;player.y+=player.vy;player.onGround=false;
+function reset(){player.x=120;player.y=300;player.vx=0;player.vy=0;player.invuln=0;player.jumpsLeft=2;jumpWasDown=false;sprintTimer=0;sprintDirection=0;lastTappedDirection=0;lastDirectionTap=0;camera=0;facing=1;coins=0;health=3;resetWorld();healthEl.textContent=health;coinsEl.textContent=coins}
+function update(){if(!running)return;frame++;const direction=horizontalInput();if(sprintTimer>0)sprintTimer--;player.vx=direction*(sprintTimer>0&&direction===sprintDirection?7.2:4.4);if(player.vx<-.1)facing=-1;else if(player.vx>.1)facing=1;player.x=Math.max(0,player.x+player.vx);distance=Math.max(distance,player.x);difficulty=Math.floor(distance/1800);generateAhead();if(keys.jump&&!jumpWasDown&&player.jumpsLeft>0){player.vy=-Math.sqrt(2*.48*player.h);player.onGround=false;player.jumpsLeft--}jumpWasDown=keys.jump;player.vy=Math.min(12,player.vy+.48);let oldY=player.y;player.y+=player.vy;player.onGround=false;
  platforms.forEach(p=>{if(player.x+player.w>p.x&&player.x<p.x+p.w&&oldY+player.h<=p.y&&player.y+player.h>=p.y&&player.vy>=0){player.y=p.y-player.h;player.vy=0;player.onGround=true;player.jumpsLeft=2}});
  if(player.y>H+80){hurt();player.y=300;player.x=Math.max(camera+30,player.x-150);player.vy=0}
  pickups.forEach(c=>{if(!c.taken&&Math.abs((player.x+14)-c.x)<20&&Math.abs((player.y+18)-c.y)<24){c.taken=true;coins++;coinsEl.textContent=coins;playCoinSound()}});
- slimes.forEach(s=>{if(!s.alive)return;s.x+=s.vx;if(s.x<s.min||s.x>s.max)s.vx*=-1;if(collide(player,s)){if(player.vy>1&&player.y+player.h-s.y<18){s.alive=false;playSlimeSound();player.vy=-7}else if(player.invuln<=0)hurt()}});
+ slimes.forEach(s=>{if(!s.alive)return;s.x+=s.vx;if(s.x<s.min||s.x>s.max)s.vx*=-1;if(collide(player,s)&&player.invuln<=0)hurt();});
  if(player.invuln>0)player.invuln--;camera=Math.max(0,player.x-W*.36);const cutoff=camera-260;platforms=platforms.filter(p=>p.x+p.w>cutoff);pickups=pickups.filter(c=>c.x>cutoff&&!c.taken);slimes=slimes.filter(s=>s.x+s.w>cutoff&&s.alive);
 }
 function hurt(){health--;healthEl.textContent=health;player.invuln=75;player.vy=-6;if(health<=0){running=false;overlay.classList.remove('hidden');overlay.querySelector('h1').innerHTML='RUN<br><em>OVER</em>';overlay.querySelector('p').textContent='Distance: '+Math.floor(distance/10)+' m · Coins: '+coins;document.querySelector('#start').textContent='RUN AGAIN';}}
@@ -121,7 +124,7 @@ function applyPointer(e){
  const pad=el&&el.closest('[data-pad]');
  const jump=el&&el.closest('[data-key="jump"]');
  pointerDirections.delete(e.pointerId);pointerJumps.delete(e.pointerId);
- if(pad){const mode=pad.dataset.pad;pointerDirections.set(e.pointerId,mode==='left'?-1:mode==='right'?1:0)}
+ if(pad){const mode=pad.dataset.pad,dir=mode==='left'?-1:mode==='right'?1:0;const previous=pointerDirections.get(e.pointerId);if(dir&&previous!==dir)noteDirectionTap(dir);pointerDirections.set(e.pointerId,dir)}
  else if(jump){pointerJumps.add(e.pointerId)}
  keys.jump=pointerJumps.size>0;
 }
@@ -135,5 +138,5 @@ controls.addEventListener('contextmenu',e=>e.preventDefault());
 function clearInputs(){pointerDirections.clear();pointerJumps.clear();pointerModes.clear();keyDirections.clear();keys.jump=false}
 addEventListener('blur',clearInputs);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInputs()});
-addEventListener('keydown',e=>{if(['ArrowLeft','a','ArrowRight','d',' ','ArrowUp','w'].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft'||e.key==='a'){keyDirections.delete(e.key);keyDirections.set(e.key,-1)}if(e.key==='ArrowRight'||e.key==='d'){keyDirections.delete(e.key);keyDirections.set(e.key,1)}if(e.key===' '||e.key==='ArrowUp'||e.key==='w')keys.jump=true});
+addEventListener('keydown',e=>{if(['ArrowLeft','a','ArrowRight','d',' ','ArrowUp','w'].includes(e.key))e.preventDefault();if(e.key==='ArrowLeft'||e.key==='a'){if(!e.repeat)noteDirectionTap(-1);keyDirections.delete(e.key);keyDirections.set(e.key,-1)}if(e.key==='ArrowRight'||e.key==='d'){if(!e.repeat)noteDirectionTap(1);keyDirections.delete(e.key);keyDirections.set(e.key,1)}if(e.key===' '||e.key==='ArrowUp'||e.key==='w')keys.jump=true});
 addEventListener('keyup',e=>{keyDirections.delete(e.key);if(e.key===' '||e.key==='ArrowUp'||e.key==='w')keys.jump=false});
