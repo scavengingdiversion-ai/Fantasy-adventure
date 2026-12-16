@@ -1,6 +1,6 @@
 # Fantasy Adventure
 
-A mobile-friendly pixel-art 2D platformer prototype built with Canvas, Vite and Capacitor.
+A mobile-friendly pixel-art endless platformer built with Canvas, Vite and Capacitor. Platforms, coins and slime enemies are procedurally generated as the player runs.
 
 ## Play locally
 1. Install Node.js 20 or newer.
