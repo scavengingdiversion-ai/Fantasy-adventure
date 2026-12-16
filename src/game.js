@@ -152,6 +152,16 @@ const BIOMES=[
  {name:'CRYSTAL CAVERNS',skyTop:'#514f83',skyBottom:'#b3a6d8',hill:'#625d91',ground:'#393451',grass:'#7772b5',detail:'#a69be0',kind:'crystal'}
 ];
 function biomeAt(x){return BIOMES[upgradeLevelAt(x)%BIOMES.length];}
+function biomeBlendAt(x){
+ const level=upgradeLevelAt(x),within=Math.max(0,x)-level*UPGRADE_DISTANCE;
+ if(level>0&&within<450)return {from:BIOMES[(level-1)%BIOMES.length],to:BIOMES[level%BIOMES.length],t:(within+450)/900};
+ if(within>UPGRADE_DISTANCE-450)return {from:BIOMES[level%BIOMES.length],to:BIOMES[(level+1)%BIOMES.length],t:(within-(UPGRADE_DISTANCE-450))/900};
+ const b=BIOMES[level%BIOMES.length];return {from:b,to:b,t:1};
+}
+function blendColour(a,b,t){
+ const hex=v=>[1,3,5].map(i=>parseInt(v.slice(i,i+2),16));
+ const aa=hex(a),bb=hex(b);return '#'+aa.map((v,i)=>Math.round(v+(bb[i]-v)*t).toString(16).padStart(2,'0')).join('');
+}
 function drawBiomeBackdrop(b){
  const farY=315;
  ctx.fillStyle=b.hill;ctx.beginPath();ctx.moveTo(0,farY+45);
@@ -168,10 +178,13 @@ function drawBiomeBackdrop(b){
   else {ctx.fillStyle='#a79be5';ctx.beginPath();ctx.moveTo(sx+4,base);ctx.lineTo(sx+27,base-75);ctx.lineTo(sx+42,base);ctx.closePath();ctx.fill();ctx.fillStyle='#d6d0ff';ctx.fillRect(Math.round(sx+25),Math.round(base-72),4,51);}
  }
 }
-function draw(){ctx.clearRect(0,0,W,H);const biome=biomeAt(player.x);const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,biome.skyTop);sky.addColorStop(1,biome.skyBottom);ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);drawBiomeBackdrop(biome);
+function draw(){ctx.clearRect(0,0,W,H);const transition=biomeBlendAt(player.x),biome=biomeAt(player.x);const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,blendColour(transition.from.skyTop,transition.to.skyTop,transition.t));sky.addColorStop(1,blendColour(transition.from.skyBottom,transition.to.skyBottom,transition.t));ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ // Crossfade the scenery itself, not just its colours, as the player crosses each biome boundary.
+ if(transition.t<1){ctx.save();ctx.globalAlpha=1-transition.t;drawBiomeBackdrop(transition.from);ctx.restore();}
+ if(transition.t>0){ctx.save();ctx.globalAlpha=transition.t;drawBiomeBackdrop(transition.to);ctx.restore();}
  
- // ground and platforms
- platforms.forEach(p=>{const b=biomeAt(p.x);rect(p.x,p.y,p.w,p.h,b.ground);rect(p.x,p.y,p.w,9,b.grass);for(let x=p.x;x<p.x+p.w;x+=26)rect(x,p.y+14,18,5,b.detail)});
+ // Ground and platforms smoothly adopt the biome palette across the same transition zone.
+ platforms.forEach(p=>{const tr=biomeBlendAt(p.x),g=blendColour(tr.from.ground,tr.to.ground,tr.t),gr=blendColour(tr.from.grass,tr.to.grass,tr.t),d=blendColour(tr.from.detail,tr.to.detail,tr.t);rect(p.x,p.y,p.w,p.h,g);rect(p.x,p.y,p.w,9,gr);for(let x=p.x;x<p.x+p.w;x+=26)rect(x,p.y+14,18,5,d)});
  // Small roadside houses with doors that can be opened by interacting nearby.
  houses.forEach(h=>{
   const hx=h.x-camera,hy=h.y-h.h;
