@@ -89,3 +89,13 @@
   #overlay .panel:before{top:8%;left:6%}
   #overlay .panel:after{right:7%;bottom:8%}
 }
+
+@media (orientation:landscape) and (min-aspect-ratio:4/3) and (min-height:420px){
+  #overlay .panel{grid-template-rows:auto auto auto minmax(120px,1fr) auto auto}
+  #overlay .panel > .menu-record:not(.soul-record){grid-area:best;grid-column:2;grid-row:2}
+  #overlay .panel > .soul-record{grid-area:souls;grid-column:2;grid-row:3}
+  #overlay #start{grid-area:auto;grid-column:2;grid-row:4}
+  #overlay #rebirth{grid-area:auto;grid-column:1;grid-row:5}
+  #overlay #shop-open{grid-area:auto;grid-column:2;grid-row:5}
+  #overlay small{grid-area:auto;grid-column:1 / -1;grid-row:6}
+}
