@@ -207,9 +207,8 @@ function interact(){
  if(activeRoom){const h=activeRoom;if(player.x<155){activeRoom=null;player.x=h.outsideX??(h.x+h.w/2-player.w/2);player.y=h.outsideY??(455-player.h);player.vx=0;player.vy=0;player.vy=0;player.onGround=true;return;}if(h.roomType==='chest'&&!h.roomDone&&Math.abs(player.x-W*.72)<88){h.roomDone=true;const reward=25+Math.floor(rand()*36);awardSoul(reward);coins+=reward;bankCoins+=reward;coinsEl.textContent=coins;saveBankCoins();playCoinSound();}return;}
  const h=houses.find(v=>Math.abs(player.x+player.w/2-(v.x+v.w/2))<88&&Math.abs(player.y+player.h-v.y)<75);
  if(!h)return;
- if(!h.unlocked){h.unlocked=true;playCoinSound();return;}
- if(!h.open){h.open=true;return;}
- h.outsideX=player.x;h.outsideY=player.y;activeRoom=h;h.roomEntered=true;player.x=165;player.y=H*.76-player.h;player.vx=0;player.vy=0;player.onGround=true;player.jumpsLeft=airJump?3:2;
+ h.unlocked=true;h.open=true;
+ h.outsideX=player.x;h.outsideY=player.y;activeRoom=h;h.roomEntered=true;player.x=165;player.y=H*.76-player.h;player.vx=0;player.vy=0;player.onGround=true;player.jumpsLeft=airJump?3:2;playCoinSound();
 }
 function solvePuzzle(action){if(activeRoom){const h=activeRoom;if(h.roomType==='puzzle'&&!h.roomDone&&h.roomPuzzle===action){h.roomDone=true;awardSoul(30);coins+=30;bankCoins+=30;coinsEl.textContent=coins;saveBankCoins();playCoinSound();}return;}const p=puzzles.find(v=>!v.solved&&Math.abs(player.x+player.w/2-v.x)<62);if(!p||p.type!==action)return;p.solved=true;const soulReward=8+Math.floor(rand()*13),coinReward=12+Math.floor(rand()*19);awardSoul(soulReward);coins+=coinReward;bankCoins+=coinReward;coinsEl.textContent=coins;saveBankCoins();playCoinSound();}
 function shoot(){if(!running||!shootingUnlocked||attackCooldown>0)return;attackCooldown=18;projectiles.push({x:player.x+player.w/2+facing*20,y:player.y+player.h*.48,vx:facing*10,life:85});}
