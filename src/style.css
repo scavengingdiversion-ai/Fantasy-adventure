@@ -189,3 +189,16 @@
 
 /* Nearby house interaction button */
 .interact{pointer-events:auto;width:42px;height:42px;border:2px solid #f3d99a;border-radius:50%;background:#526b83dd;color:#fff;font-size:14px;font-weight:1000;box-shadow:2px 2px #101a2b;touch-action:none;user-select:none}.interact:active{background:#b96546;transform:translate(2px,2px)}
+
+.character-select{width:min(100%,420px)}
+.character-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.character-options .character-slot{position:relative;min-width:0;min-height:78px;flex-direction:column;justify-content:center;gap:4px;padding:8px 5px;text-align:center}
+.character-options .character-avatar{width:36px;height:36px;font-size:22px}
+.character-options .character-info{align-items:center;gap:2px;min-width:0}
+.character-options .character-info strong{font-size:12px}
+.character-options .character-info small{font-size:9px;white-space:nowrap}
+.character-options .slot-check{position:absolute;top:4px;right:4px;width:17px;height:17px;font-size:11px}
+.character-options .character-slot:not(.selected) .slot-check{visibility:hidden}
+#overlay .character-select{max-width:420px}
+@media(max-height:420px){.character-options .character-slot{min-height:58px;padding:4px}.character-options .character-avatar{width:28px;height:28px;font-size:18px}.character-options .character-info small{font-size:8px}}
+@media(max-width:420px){.character-options{gap:5px}.character-options .character-info strong{font-size:11px}.character-options .character-info small{font-size:8px}}
