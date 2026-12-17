@@ -99,7 +99,41 @@ function bgRect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(Math.round(x-camera*.32)
 const heroSheets={movement:new Image(),combat:new Image()};
 heroSheets.movement.src=new URL('./assets/Dwarf-2D-Pixel-Art-Sprite-Pack2-1536x1024 (1).webp',import.meta.url).href;
 heroSheets.combat.src=new URL('./assets/Dwarf-2D-Pixel-Art-Sprite-Pack3-1536x1024.webp',import.meta.url).href;
+
 const spriteFrames={idle:[],walk:[],run:[],jump:[],attack:[]};
+const characterSpriteSets={rabbit:{idle:[],walk:[],run:[],jump:[],attack:[]},ghost:{idle:[],walk:[],run:[],jump:[],attack:[]}};
+const CHARACTER_KEY='fantasy-adventure-selected-character';let selectedCharacter='adventurer';
+try{const saved=localStorage.getItem(CHARACTER_KEY);if(saved==='rabbit'||saved==='ghost')selectedCharacter=saved;}catch(_){}
+function sliceCharacterSheet(image,count){
+ if(!image.complete||!image.naturalWidth)return [];
+ const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+ const s=canvas.getContext('2d',{willReadFrequently:true});s.drawImage(image,0,0);
+ const im=s.getImageData(0,0,canvas.width,canvas.height),p=im.data,w=canvas.width,h=canvas.height,bg=[p[0],p[1],p[2]];
+ const nearBg=i=>p[i*4+3]>12&&Math.max(Math.abs(p[i*4]-bg[0]),Math.abs(p[i*4+1]-bg[1]),Math.abs(p[i*4+2]-bg[2]))<52;
+ const removed=new Uint8Array(w*h),q=[];for(let x=0;x<w;x++)q.push(x,(h-1)*w+x);for(let y=1;y<h-1;y++)q.push(y*w,y*w+w-1);
+ while(q.length){const i=q.pop();if(removed[i]||!nearBg(i))continue;removed[i]=1;p[i*4+3]=0;const x=i%w,y=(i/w)|0;if(x)q.push(i-1);if(x<w-1)q.push(i+1);if(y)q.push(i-w);if(y<h-1)q.push(i+w);}
+ const seen=new Uint8Array(w*h),parts=[];
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const start=y*w+x;if(seen[start]||p[start*4+3]<=12)continue;const stack=[start];seen[start]=1;let x0=x,x1=x,y0=y,y1=y,area=0;
+  while(stack.length){const i=stack.pop(),px=i%w,py=(i/w)|0;area++;x0=Math.min(x0,px);x1=Math.max(x1,px);y0=Math.min(y0,py);y1=Math.max(y1,py);for(let yy=Math.max(0,py-1);yy<=Math.min(h-1,py+1);yy++)for(let xx=Math.max(0,px-1);xx<=Math.min(w-1,px+1);xx++){const n=yy*w+xx;if(!seen[n]&&p[n*4+3]>12){seen[n]=1;stack.push(n);}}}
+  const bw=x1-x0+1,bh=y1-y0+1;if(area>=90&&bw>=12&&bw<=72&&bh>=18&&bh<=105)parts.push({x0,x1,y0,y1});
+ }
+ parts.sort((a,b)=>a.x0-b.x0);
+ return parts.slice(0,count).map(a=>{const c=document.createElement('canvas');c.width=a.x1-a.x0+1;c.height=a.y1-a.y0+1;c.getContext('2d').putImageData(s.getImageData(a.x0,a.y0,c.width,c.height),0,0);return c;});
+}
+function loadCharacterSheet(who,type,path,count){const img=new Image();img.src=new URL(path,import.meta.url).href;img.addEventListener('load',()=>{const frames=sliceCharacterSheet(img,count);characterSpriteSets[who][type]=frames;if(who==='rabbit'&&type==='walk'){characterSpriteSets.rabbit.run=frames;characterSpriteSets.rabbit.attack=frames;}});}
+loadCharacterSheet('rabbit','idle','./assets/characters/Rabbit/Idle-sprites.png',4);
+loadCharacterSheet('rabbit','walk','./assets/characters/Rabbit/walk-sprites.png',5);
+loadCharacterSheet('rabbit','jump','./assets/characters/Rabbit/jump-sprites.png',8);
+loadCharacterSheet('ghost','idle','./assets/characters/Ghost/Ghost-idle-sprites.jpg',4);
+loadCharacterSheet('ghost','walk','./assets/characters/Ghost/Ghost-walk-sprites.jpg',6);
+loadCharacterSheet('ghost','run','./assets/characters/Ghost/Ghost-run-sprites.jpg',6);
+loadCharacterSheet('ghost','jump','./assets/characters/Ghost/Ghost-jump-sprites.jpg',8);
+loadCharacterSheet('ghost','attack','./assets/characters/Ghost/Ghost-attack-sprites.jpg',4);
+function currentSpriteFrames(){return selectedCharacter==='adventurer'?spriteFrames:characterSpriteSets[selectedCharacter];}
+function updateCharacterSelection(){document.querySelectorAll('.character-slot[data-character]').forEach(b=>{const active=b.dataset.character===selectedCharacter;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active));});}
+document.querySelectorAll('.character-slot[data-character]').forEach(b=>b.addEventListener('click',()=>{selectedCharacter=b.dataset.character;try{localStorage.setItem(CHARACTER_KEY,selectedCharacter)}catch(_){}updateCharacterSelection();}));
+updateCharacterSelection();
+
 let heroLastActionAt=performance.now(),heroAttackUntil=0;
 function sliceHeroRow(sheet,rowTop,centers,count,type){
  if(!sheet.naturalWidth)return;
@@ -201,29 +235,16 @@ function prepareHeroSprites(){
  }
 }
 Object.values(heroSheets).forEach(img=>img.addEventListener('load',prepareHeroSprites));
-function drawHero(){
+function drawHero(inRoom=false){
  if(player.invuln>0&&frame%8<4)return;
- const now=performance.now(),airborne=!player.onGround,moving=Math.abs(player.vx)>.1;
+ const now=performance.now(),airborne=!player.onGround,moving=Math.abs(player.vx)>.1,sets=currentSpriteFrames();
  if(airborne||moving||now<heroAttackUntil)heroLastActionAt=now;
- let type='idle';
- if(airborne)type='jump';
- else if(now<heroAttackUntil&&spriteFrames.attack.length)type='attack';
- else if(moving)type=(Math.abs(player.vx)>5.5?'run':'walk');
- const idleReady=now-heroLastActionAt>=1500;
- const frames=type==='idle'&&!idleReady?[]:spriteFrames[type];
- if(!frames.length){
-  // Hold the first idle pose during the 1.5-second idle delay.
-  if(type!=='idle'||!spriteFrames.idle.length)return;
- }
- const active=frames.length?frames:spriteFrames.idle;
- const speed=type==='idle'?10:type==='attack'?4:type==='jump'?6:type==='run'?5:7;
- const index=type==='idle'&&!idleReady?0:Math.floor(frame/speed)%active.length;
- const sprite=active[index],height=96,width=height*(sprite.width/sprite.height);
- const x=player.x-camera+(player.w-width)/2,y=player.y+player.h-height;
- ctx.save();
- if(facing<0){ctx.translate(Math.round(x)+width,Math.round(y));ctx.scale(-1,1);ctx.drawImage(sprite,0,0,width,height);}
- else ctx.drawImage(sprite,Math.round(x),Math.round(y),width,height);
- ctx.restore();
+ let type='idle';if(airborne)type='jump';else if(now<heroAttackUntil)type='attack';else if(moving)type=Math.abs(player.vx)>5.5?'run':'walk';
+ let frames=sets[type]||[];if(!frames.length&&(type==='run'||type==='attack'))frames=sets.walk||[];if(!frames.length&&type==='jump')frames=sets.idle||[];
+ const idleReady=now-heroLastActionAt>=1500;if(type==='idle'&&!idleReady)frames=[];if(!frames.length&&type==='idle')frames=sets.idle||[];if(!frames.length)return;
+ const speed=type==='idle'?10:type==='attack'?4:type==='jump'?6:type==='run'?5:7,index=type==='idle'&&!idleReady?0:Math.floor(frame/speed)%frames.length;
+ const spr=frames[index],height=selectedCharacter==='adventurer'?96:88,width=height*(spr.width/spr.height),x=player.x-(inRoom?0:camera)+(player.w-width)/2,y=player.y+player.h-height;
+ ctx.save();if(facing<0){ctx.translate(Math.round(x)+width,Math.round(y));ctx.scale(-1,1);ctx.drawImage(spr,0,0,width,height);}else ctx.drawImage(spr,Math.round(x),Math.round(y),width,height);ctx.restore();
 }
 const BIOMES=[
  {name:'EMERALD PLAINS',skyTop:'#75b6c4',skyBottom:'#d4d69b',hill:'#80a982',ground:'#704a37',grass:'#5ca05b',detail:'#8c6144',kind:'forest'},
@@ -284,7 +305,7 @@ function draw(){ctx.clearRect(0,0,W,H);const transition=biomeBlendAt(player.x),b
   if(Math.abs(player.x+player.w/2-(h.x+h.w/2))<88){ctx.fillStyle='#172b43dd';ctx.fillRect(Math.round(hx+13),Math.round(hy-42),h.w-26,19);ctx.fillStyle='#fff';ctx.font='bold 10px system-ui';ctx.fillText(h.open?'DOOR OPEN':h.unlocked?'INTERACT: CLOSE':'INTERACT: UNLOCK',Math.round(hx+h.w/2),Math.round(hy-29));}
  });
  // House interiors are shown while exploring a room.
- if(activeRoom){const h=activeRoom;ctx.fillStyle='#18253b';ctx.fillRect(0,0,W,H);const wall=h.isTemple?'#b7a17c':h.roomType==='chest'?'#d9b77d':h.roomType==='enemy'?'#77647a':'#78918c';ctx.fillStyle=wall;ctx.fillRect(0,H*.18,W,H*.72);ctx.fillStyle='#4c3540';ctx.fillRect(0,H*.18,W,12);ctx.fillStyle='#b98a5b';ctx.fillRect(0,H*.78,W,H*.12);ctx.fillStyle='#5b4035';ctx.fillRect(0,H*.22,W,14);ctx.fillStyle='#f3d69a';ctx.font='bold 24px system-ui';ctx.textAlign='center';ctx.fillText(h.isTemple?'TEMPLE SLIME TRIAL':h.roomType==='slime'?'SLIME HOUSE':h.roomType==='chest'?'TREASURE HOUSE':h.roomType==='enemy'?'GUARDIAN HOUSE':'HOUSE',W/2,H*.13);ctx.fillStyle='#68412f';ctx.fillRect(38,H*.57,54,H*.21);ctx.fillStyle='#38271f';ctx.fillRect(47,H*.61,36,H*.17);ctx.fillStyle='#d6b17b';ctx.fillRect(0,H*.76,W,8);if(h.roomType==='chest'){ctx.fillStyle='#fff';ctx.font='bold 16px system-ui';ctx.fillText(h.roomDone?'CHEST EMPTY':(Math.abs(player.x-W*.72)<85?'PRESS E TO OPEN THE CHEST':'FIND THE CHEST'),W/2,H*.34);ctx.fillStyle=h.roomDone?'#8b6548':'#bd7b3e';ctx.fillRect(W*.72-30,H*.62,60,42);ctx.fillStyle='#f5cf78';ctx.fillRect(W*.72-5,H*.62,10,42);}else if(h.roomType==='slime'){const living=(h.roomSlimes||[]).filter(s=>s.alive).length,bossAlive=h.roomBoss&&!h.roomBoss.defeated;ctx.fillStyle='#fff';ctx.font='bold 16px system-ui';ctx.fillText(h.roomDone?'TEMPLE CLEARED':living+' SLIMES REMAIN'+(bossAlive?' · BOSS!':''),W/2,H*.34);(h.roomSlimes||[]).forEach(s=>{if(!s.alive)return;const x=s.x,y=s.y;const colour=slimeColour(s.level+1);ctx.fillStyle=colour;ctx.fillRect(Math.round(x-s.w/2+4),Math.round(y+8),s.w-8,s.h-8);ctx.fillRect(Math.round(x-s.w/2),Math.round(y),s.w,12);ctx.fillStyle='#142a35';ctx.fillRect(Math.round(x-s.w/2+7),Math.round(y+8),4,5);ctx.fillRect(Math.round(x-s.w/2+19),Math.round(y+8),4,5);ctx.fillStyle='#263b32';ctx.fillRect(Math.round(x-s.w/2),Math.round(y-7),s.w,4);ctx.fillStyle='#f06b70';ctx.fillRect(Math.round(x-s.w/2),Math.round(y-7),s.w*Math.max(0,s.hp/s.maxHp),4);});if(bossAlive){const b=h.roomBoss,bx=b.x,by=b.y+Math.sin(frame*.09)*4;ctx.fillStyle='#23543f';ctx.fillRect(Math.round(bx+8),Math.round(by+b.h-13),b.w-16,14);ctx.fillStyle='#287e58';ctx.beginPath();ctx.moveTo(bx,by+b.h);ctx.quadraticCurveTo(bx-9,by+b.h*.45,bx+25,by+18);ctx.quadraticCurveTo(bx+b.w*.5,by-17,bx+b.w-25,by+18);ctx.quadraticCurveTo(bx+b.w+9,by+b.h*.45,bx+b.w,by+b.h);ctx.closePath();ctx.fill();ctx.fillStyle='#69d58a';ctx.beginPath();ctx.ellipse(bx+b.w*.48,by+31,b.w*.31,15,-.08,0,Math.PI*2);ctx.fill();ctx.fillStyle='#163c36';ctx.fillRect(bx+31,by+48,9,15);ctx.fillRect(bx+b.w-40,by+48,9,15);ctx.fillStyle='#fff';ctx.fillRect(bx+33,by+49,3,4);ctx.fillRect(bx+b.w-38,by+49,3,4);ctx.fillStyle='#183d35';ctx.fillRect(bx+45,by+77,26,5);ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('GIANT SLIME',bx+b.w/2,by-15);ctx.fillStyle='#301f2a';ctx.fillRect(bx+4,by-9,b.w-8,7);ctx.fillStyle='#f06b70';ctx.fillRect(bx+4,by-9,(b.w-8)*Math.max(0,b.hp/b.maxHp),7);}}else if(h.roomType==='enemy'){ctx.fillStyle='#fff';ctx.font='bold 16px system-ui';ctx.fillText(h.roomDone?'ROOM CLEARED':'MOVE CLOSE AND ATTACK THE GUARDIAN',W/2,H*.34);if(!h.roomDone){ctx.fillStyle='#287e58';ctx.beginPath();ctx.ellipse(W*.7,H*.65,48,39,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#172b35';ctx.fillRect(W*.7-18,H*.63,7,10);ctx.fillRect(W*.7+12,H*.63,7,10);ctx.fillStyle='#f06b70';ctx.fillRect(W*.7-42,H*.54,84,6);ctx.fillStyle='#fff';ctx.fillRect(W*.7-42,H*.54,84*h.roomEnemyHp/(2+upgradeLevelAt(h.x)),6);}}ctx.fillStyle='#6b4634';ctx.fillRect(12,H*.56,112,H*.22);ctx.fillStyle='#c18b54';ctx.fillRect(19,H*.59,98,H*.19);ctx.fillStyle='#172b43dd';ctx.fillRect(10,H*.36,125,24);ctx.fillStyle='#fff';ctx.font='bold 13px system-ui';ctx.fillText('E  EXIT',72,H*.377);if(!(player.invuln>0&&frame%8<4)){const now=performance.now(),airborne=!player.onGround,moving=Math.abs(player.vx)>.1;if(airborne||moving||now<heroAttackUntil)heroLastActionAt=now;let type='idle';if(airborne)type='jump';else if(now<heroAttackUntil&&spriteFrames.attack.length)type='attack';else if(moving)type=Math.abs(player.vx)>5.5?'run':'walk';const idleReady=now-heroLastActionAt>=1500;let frames=type==='idle'&&!idleReady?[]:spriteFrames[type];if(!frames.length&&type==='idle')frames=spriteFrames.idle;if(frames.length){const speed=type==='idle'?10:type==='attack'?4:type==='jump'?6:type==='run'?5:7;const index=type==='idle'&&!idleReady?0:Math.floor(frame/speed)%frames.length;const spr=frames[index],sh=96,sw=sh*(spr.width/spr.height),dx=Math.round(player.x+player.w/2-sw/2),dy=Math.round(player.y+player.h-sh+2);ctx.save();if(facing<0){ctx.translate(dx+sw,dy);ctx.scale(-1,1);ctx.drawImage(spr,0,0,sw,sh);}else ctx.drawImage(spr,dx,dy,sw,sh);ctx.restore();}}if(player.x<150){ctx.fillStyle='#172b43dd';ctx.fillRect(10,H*.31,130,22);ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.fillText('E  EXIT HOUSE',75,H*.31+15);}return;} // shots
+ if(activeRoom){const h=activeRoom;ctx.fillStyle='#18253b';ctx.fillRect(0,0,W,H);const wall=h.isTemple?'#b7a17c':h.roomType==='chest'?'#d9b77d':h.roomType==='enemy'?'#77647a':'#78918c';ctx.fillStyle=wall;ctx.fillRect(0,H*.18,W,H*.72);ctx.fillStyle='#4c3540';ctx.fillRect(0,H*.18,W,12);ctx.fillStyle='#b98a5b';ctx.fillRect(0,H*.78,W,H*.12);ctx.fillStyle='#5b4035';ctx.fillRect(0,H*.22,W,14);ctx.fillStyle='#f3d69a';ctx.font='bold 24px system-ui';ctx.textAlign='center';ctx.fillText(h.isTemple?'TEMPLE SLIME TRIAL':h.roomType==='slime'?'SLIME HOUSE':h.roomType==='chest'?'TREASURE HOUSE':h.roomType==='enemy'?'GUARDIAN HOUSE':'HOUSE',W/2,H*.13);ctx.fillStyle='#68412f';ctx.fillRect(38,H*.57,54,H*.21);ctx.fillStyle='#38271f';ctx.fillRect(47,H*.61,36,H*.17);ctx.fillStyle='#d6b17b';ctx.fillRect(0,H*.76,W,8);if(h.roomType==='chest'){ctx.fillStyle='#fff';ctx.font='bold 16px system-ui';ctx.fillText(h.roomDone?'CHEST EMPTY':(Math.abs(player.x-W*.72)<85?'PRESS E TO OPEN THE CHEST':'FIND THE CHEST'),W/2,H*.34);ctx.fillStyle=h.roomDone?'#8b6548':'#bd7b3e';ctx.fillRect(W*.72-30,H*.62,60,42);ctx.fillStyle='#f5cf78';ctx.fillRect(W*.72-5,H*.62,10,42);}else if(h.roomType==='slime'){const living=(h.roomSlimes||[]).filter(s=>s.alive).length,bossAlive=h.roomBoss&&!h.roomBoss.defeated;ctx.fillStyle='#fff';ctx.font='bold 16px system-ui';ctx.fillText(h.roomDone?'TEMPLE CLEARED':living+' SLIMES REMAIN'+(bossAlive?' · BOSS!':''),W/2,H*.34);(h.roomSlimes||[]).forEach(s=>{if(!s.alive)return;const x=s.x,y=s.y;const colour=slimeColour(s.level+1);ctx.fillStyle=colour;ctx.fillRect(Math.round(x-s.w/2+4),Math.round(y+8),s.w-8,s.h-8);ctx.fillRect(Math.round(x-s.w/2),Math.round(y),s.w,12);ctx.fillStyle='#142a35';ctx.fillRect(Math.round(x-s.w/2+7),Math.round(y+8),4,5);ctx.fillRect(Math.round(x-s.w/2+19),Math.round(y+8),4,5);ctx.fillStyle='#263b32';ctx.fillRect(Math.round(x-s.w/2),Math.round(y-7),s.w,4);ctx.fillStyle='#f06b70';ctx.fillRect(Math.round(x-s.w/2),Math.round(y-7),s.w*Math.max(0,s.hp/s.maxHp),4);});if(bossAlive){const b=h.roomBoss,bx=b.x,by=b.y+Math.sin(frame*.09)*4;ctx.fillStyle='#23543f';ctx.fillRect(Math.round(bx+8),Math.round(by+b.h-13),b.w-16,14);ctx.fillStyle='#287e58';ctx.beginPath();ctx.moveTo(bx,by+b.h);ctx.quadraticCurveTo(bx-9,by+b.h*.45,bx+25,by+18);ctx.quadraticCurveTo(bx+b.w*.5,by-17,bx+b.w-25,by+18);ctx.quadraticCurveTo(bx+b.w+9,by+b.h*.45,bx+b.w,by+b.h);ctx.closePath();ctx.fill();ctx.fillStyle='#69d58a';ctx.beginPath();ctx.ellipse(bx+b.w*.48,by+31,b.w*.31,15,-.08,0,Math.PI*2);ctx.fill();ctx.fillStyle='#163c36';ctx.fillRect(bx+31,by+48,9,15);ctx.fillRect(bx+b.w-40,by+48,9,15);ctx.fillStyle='#fff';ctx.fillRect(bx+33,by+49,3,4);ctx.fillRect(bx+b.w-38,by+49,3,4);ctx.fillStyle='#183d35';ctx.fillRect(bx+45,by+77,26,5);ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('GIANT SLIME',bx+b.w/2,by-15);ctx.fillStyle='#301f2a';ctx.fillRect(bx+4,by-9,b.w-8,7);ctx.fillStyle='#f06b70';ctx.fillRect(bx+4,by-9,(b.w-8)*Math.max(0,b.hp/b.maxHp),7);}}else if(h.roomType==='enemy'){ctx.fillStyle='#fff';ctx.font='bold 16px system-ui';ctx.fillText(h.roomDone?'ROOM CLEARED':'MOVE CLOSE AND ATTACK THE GUARDIAN',W/2,H*.34);if(!h.roomDone){ctx.fillStyle='#287e58';ctx.beginPath();ctx.ellipse(W*.7,H*.65,48,39,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#172b35';ctx.fillRect(W*.7-18,H*.63,7,10);ctx.fillRect(W*.7+12,H*.63,7,10);ctx.fillStyle='#f06b70';ctx.fillRect(W*.7-42,H*.54,84,6);ctx.fillStyle='#fff';ctx.fillRect(W*.7-42,H*.54,84*h.roomEnemyHp/(2+upgradeLevelAt(h.x)),6);}}ctx.fillStyle='#6b4634';ctx.fillRect(12,H*.56,112,H*.22);ctx.fillStyle='#c18b54';ctx.fillRect(19,H*.59,98,H*.19);ctx.fillStyle='#172b43dd';ctx.fillRect(10,H*.36,125,24);ctx.fillStyle='#fff';ctx.font='bold 13px system-ui';ctx.fillText('E  EXIT',72,H*.377);drawHero(true);if(player.x<150){ctx.fillStyle='#172b43dd';ctx.fillRect(10,H*.31,130,22);ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.fillText('E  EXIT HOUSE',75,H*.31+15);}return;} // shots
  projectiles.forEach(p=>rect(p.x-5,p.y-3,12,6,'#ffe36b'));
  // coins
  pickups.forEach(c=>{if(c.taken)return;let bob=Math.sin(frame*.12+c.x)*4;rect(c.x-5,c.y-8+bob,10,16,'#e5a92e');rect(c.x-2,c.y-5+bob,4,10,'#fff0a1')});
