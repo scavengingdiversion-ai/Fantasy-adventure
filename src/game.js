@@ -101,9 +101,9 @@ heroSheets.movement.src=new URL('./assets/Dwarf-2D-Pixel-Art-Sprite-Pack2-1536x1
 heroSheets.combat.src=new URL('./assets/Dwarf-2D-Pixel-Art-Sprite-Pack3-1536x1024.webp',import.meta.url).href;
 
 const spriteFrames={idle:[],walk:[],run:[],jump:[],attack:[]};
-const characterSpriteSets={rabbit:{idle:[],walk:[],run:[],jump:[],attack:[]},ghost:{idle:[],walk:[],run:[],jump:[],attack:[]},hero:{idle:[],walk:[],run:[],jump:[],attack:[]}};
+const characterSpriteSets={rabbit:{idle:[],walk:[],run:[],jump:[],attack:[]},ghost:{idle:[],walk:[],run:[],jump:[],attack:[]},hero:{idle:[],walk:[],run:[],jump:[],attack:[]},dwarf:{idle:[],walk:[],run:[],jump:[],attack:[]}};
 const CHARACTER_KEY='fantasy-adventure-selected-character';let selectedCharacter='adventurer';
-try{const saved=localStorage.getItem(CHARACTER_KEY);if(saved==='rabbit'||saved==='ghost'||saved==='hero')selectedCharacter=saved;}catch(_){}
+try{const saved=localStorage.getItem(CHARACTER_KEY);if(saved==='rabbit'||saved==='ghost'||saved==='hero'||saved==='dwarf')selectedCharacter=saved;}catch(_){}
 function sliceCharacterSheet(image,count){
  if(!image.complete||!image.naturalWidth)return [];
  const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
@@ -134,7 +134,8 @@ const characterAssetUrls={
   run:new URL('./assets/characters/Ghost/Ghost-run-sprites.jpg',import.meta.url).href,
   jump:new URL('./assets/characters/Ghost/Ghost-jump-sprites.jpg',import.meta.url).href,
   attack:new URL('./assets/characters/Ghost/Ghost-attack-sprites.jpg',import.meta.url).href
- }
+ },
+ dwarf:{all:new URL('./assets/characters/Dwarf/Dwarf-sprites.jpg',import.meta.url).href}
 };
 function loadCharacterSheet(who,type,url,count){
  const img=new Image();
@@ -180,7 +181,7 @@ document.querySelectorAll('.character-slot[data-character]').forEach(b=>b.addEve
 updateCharacterSelection();
 
 let heroLastActionAt=performance.now(),heroAttackUntil=0;
-function sliceHeroRow(sheet,rowTop,centers,count,type){
+function sliceHeroRow(sheet,rowTop,centers,count,type,targetFrames=spriteFrames){
  if(!sheet.naturalWidth)return;
  const attack=type==='attack',cellW=attack?148:128,cellH=attack?150:160,outW=attack?196:128,frames=[];
  centers.slice(0,count).forEach(cx=>{
@@ -263,7 +264,7 @@ function sliceHeroRow(sheet,rowTop,centers,count,type){
   }else{c.width=1;c.height=1;}
   frames.push(c);
  });
- spriteFrames[type]=frames;
+ targetFrames[type]=frames;
 }
 function prepareHeroSprites(){
  const move=heroSheets.movement,combat=heroSheets.combat;
@@ -280,6 +281,17 @@ function prepareHeroSprites(){
  }
 }
 Object.values(heroSheets).forEach(img=>img.addEventListener('load',prepareHeroSprites));
+const dwarfSheet=new Image();
+dwarfSheet.addEventListener('load',()=>{
+ const six=[275,440,605,770,935,1100],eight=[275,440,605,770,935,1100,1265,1430];
+ sliceHeroRow(dwarfSheet,28,six,6,'idle',characterSpriteSets.dwarf);
+ sliceHeroRow(dwarfSheet,225,eight,8,'walk',characterSpriteSets.dwarf);
+ sliceHeroRow(dwarfSheet,410,eight,8,'run',characterSpriteSets.dwarf);
+ sliceHeroRow(dwarfSheet,590,eight,8,'jump',characterSpriteSets.dwarf);
+ sliceHeroRow(dwarfSheet,820,six,6,'attack',characterSpriteSets.dwarf);
+});
+dwarfSheet.addEventListener('error',()=>console.error('Unable to load dwarf spritesheet:',characterAssetUrls.dwarf.all));
+dwarfSheet.src=characterAssetUrls.dwarf.all;
 function drawHero(inRoom=false){
  if(player.invuln>0&&frame%8<4)return;
  const now=performance.now(),airborne=!player.onGround,moving=Math.abs(player.vx)>.1,sets=currentSpriteFrames();
