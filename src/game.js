@@ -120,15 +120,44 @@ function sliceCharacterSheet(image,count){
  parts.sort((a,b)=>a.x0-b.x0);
  return parts.slice(0,count).map(a=>{const c=document.createElement('canvas');c.width=a.x1-a.x0+1;c.height=a.y1-a.y0+1;c.getContext('2d').putImageData(s.getImageData(a.x0,a.y0,c.width,c.height),0,0);return c;});
 }
-function loadCharacterSheet(who,type,path,count){const img=new Image();img.src=new URL(path,import.meta.url).href;img.addEventListener('load',()=>{const frames=sliceCharacterSheet(img,count);characterSpriteSets[who][type]=frames;if(who==='rabbit'&&type==='walk'){characterSpriteSets.rabbit.run=frames;characterSpriteSets.rabbit.attack=frames;}});}
-loadCharacterSheet('rabbit','idle','./assets/characters/Rabbit/Idle-sprites.png',4);
-loadCharacterSheet('rabbit','walk','./assets/characters/Rabbit/walk-sprites.png',5);
-loadCharacterSheet('rabbit','jump','./assets/characters/Rabbit/jump-sprites.png',8);
-loadCharacterSheet('ghost','idle','./assets/characters/Ghost/Ghost-idle-sprites.jpg',4);
-loadCharacterSheet('ghost','walk','./assets/characters/Ghost/Ghost-walk-sprites.jpg',6);
-loadCharacterSheet('ghost','run','./assets/characters/Ghost/Ghost-run-sprites.jpg',6);
-loadCharacterSheet('ghost','jump','./assets/characters/Ghost/Ghost-jump-sprites.jpg',8);
-loadCharacterSheet('ghost','attack','./assets/characters/Ghost/Ghost-attack-sprites.jpg',4);
+// Keep every asset URL statically analyzable so Vite copies the spritesheets
+// into the production web bundle and the Android APK.
+const characterAssetUrls={
+ rabbit:{
+  idle:new URL('./assets/characters/Rabbit/Idle-sprites.png',import.meta.url).href,
+  walk:new URL('./assets/characters/Rabbit/walk-sprites.png',import.meta.url).href,
+  jump:new URL('./assets/characters/Rabbit/jump-sprites.png',import.meta.url).href
+ },
+ ghost:{
+  idle:new URL('./assets/characters/Ghost/Ghost-idle-sprites.jpg',import.meta.url).href,
+  walk:new URL('./assets/characters/Ghost/Ghost-walk-sprites.jpg',import.meta.url).href,
+  run:new URL('./assets/characters/Ghost/Ghost-run-sprites.jpg',import.meta.url).href,
+  jump:new URL('./assets/characters/Ghost/Ghost-jump-sprites.jpg',import.meta.url).href,
+  attack:new URL('./assets/characters/Ghost/Ghost-attack-sprites.jpg',import.meta.url).href
+ }
+};
+function loadCharacterSheet(who,type,url,count){
+ const img=new Image();
+ img.addEventListener('load',()=>{
+  const frames=sliceCharacterSheet(img,count);
+  characterSpriteSets[who][type]=frames;
+  if(who==='rabbit'&&type==='walk'){
+   characterSpriteSets.rabbit.run=frames;
+   characterSpriteSets.rabbit.attack=frames;
+  }
+  if(!frames.length)console.error('No character frames detected:',who,type,url);
+ });
+ img.addEventListener('error',()=>console.error('Unable to load character spritesheet:',who,type,url));
+ img.src=url;
+}
+loadCharacterSheet('rabbit','idle',characterAssetUrls.rabbit.idle,4);
+loadCharacterSheet('rabbit','walk',characterAssetUrls.rabbit.walk,5);
+loadCharacterSheet('rabbit','jump',characterAssetUrls.rabbit.jump,8);
+loadCharacterSheet('ghost','idle',characterAssetUrls.ghost.idle,4);
+loadCharacterSheet('ghost','walk',characterAssetUrls.ghost.walk,6);
+loadCharacterSheet('ghost','run',characterAssetUrls.ghost.run,6);
+loadCharacterSheet('ghost','jump',characterAssetUrls.ghost.jump,8);
+loadCharacterSheet('ghost','attack',characterAssetUrls.ghost.attack,4);
 function currentSpriteFrames(){return selectedCharacter==='adventurer'?spriteFrames:characterSpriteSets[selectedCharacter];}
 function updateCharacterSelection(){document.querySelectorAll('.character-slot[data-character]').forEach(b=>{const active=b.dataset.character===selectedCharacter;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active));});}
 document.querySelectorAll('.character-slot[data-character]').forEach(b=>b.addEventListener('click',()=>{selectedCharacter=b.dataset.character;try{localStorage.setItem(CHARACTER_KEY,selectedCharacter)}catch(_){}updateCharacterSelection();}));
