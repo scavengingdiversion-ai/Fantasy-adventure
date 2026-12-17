@@ -101,9 +101,9 @@ heroSheets.movement.src=new URL('./assets/Dwarf-2D-Pixel-Art-Sprite-Pack2-1536x1
 heroSheets.combat.src=new URL('./assets/Dwarf-2D-Pixel-Art-Sprite-Pack3-1536x1024.webp',import.meta.url).href;
 
 const spriteFrames={idle:[],walk:[],run:[],jump:[],attack:[]};
-const characterSpriteSets={rabbit:{idle:[],walk:[],run:[],jump:[],attack:[]},ghost:{idle:[],walk:[],run:[],jump:[],attack:[]}};
+const characterSpriteSets={rabbit:{idle:[],walk:[],run:[],jump:[],attack:[]},ghost:{idle:[],walk:[],run:[],jump:[],attack:[]},hero:{idle:[],walk:[],run:[],jump:[],attack:[]}};
 const CHARACTER_KEY='fantasy-adventure-selected-character';let selectedCharacter='adventurer';
-try{const saved=localStorage.getItem(CHARACTER_KEY);if(saved==='rabbit'||saved==='ghost')selectedCharacter=saved;}catch(_){}
+try{const saved=localStorage.getItem(CHARACTER_KEY);if(saved==='rabbit'||saved==='ghost'||saved==='hero')selectedCharacter=saved;}catch(_){}
 function sliceCharacterSheet(image,count){
  if(!image.complete||!image.naturalWidth)return [];
  const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
@@ -158,6 +158,22 @@ loadCharacterSheet('ghost','walk',characterAssetUrls.ghost.walk,6);
 loadCharacterSheet('ghost','run',characterAssetUrls.ghost.run,6);
 loadCharacterSheet('ghost','jump',characterAssetUrls.ghost.jump,8);
 loadCharacterSheet('ghost','attack',characterAssetUrls.ghost.attack,4);
+const heroCharacterSheet=new Image();
+heroCharacterSheet.src=new URL('./assets/characters/hero/hero.svg',import.meta.url).href;
+heroCharacterSheet.addEventListener('load',()=>{
+ const types=['idle','walk','run','jump','attack'];
+ types.forEach((type,row)=>{
+  const frames=[];
+  for(let col=0;col<6;col++){
+   const cell=document.createElement('canvas');cell.width=128;cell.height=128;
+   const c=cell.getContext('2d');c.drawImage(heroCharacterSheet,col*128,row*128,128,128,0,0,128,128);
+   const data=c.getImageData(0,0,128,128),a=data.data;let x0=128,y0=128,x1=-1,y1=-1;
+   for(let y=0;y<128;y++)for(let x=0;x<128;x++)if(a[(y*128+x)*4+3]>12){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}
+   if(x1>=x0&&y1>=y0){const f=document.createElement('canvas');f.width=x1-x0+1;f.height=y1-y0+1;f.getContext('2d').putImageData(c.getImageData(x0,y0,f.width,f.height),0,0);frames.push(f);}
+  }
+  characterSpriteSets.hero[type]=frames;
+ });
+});
 function currentSpriteFrames(){return selectedCharacter==='adventurer'?spriteFrames:characterSpriteSets[selectedCharacter];}
 function updateCharacterSelection(){document.querySelectorAll('.character-slot[data-character]').forEach(b=>{const active=b.dataset.character===selectedCharacter;b.classList.toggle('selected',active);b.setAttribute('aria-pressed',String(active));});}
 document.querySelectorAll('.character-slot[data-character]').forEach(b=>b.addEventListener('click',()=>{selectedCharacter=b.dataset.character;try{localStorage.setItem(CHARACTER_KEY,selectedCharacter)}catch(_){}updateCharacterSelection();}));
